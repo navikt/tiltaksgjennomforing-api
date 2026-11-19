@@ -29,6 +29,10 @@ public class Inkluderingstilskuddsutgift {
     private String navn;
     private Integer beløp;
     private String beskrivelse;
+    @Transient
+    private LocalDate startdato;
+    @Transient
+    private LocalDate sluttdato;
     @Enumerated(EnumType.STRING)
     private InkluderingstilskuddsutgiftType type;
     @ManyToOne
@@ -56,6 +60,22 @@ public class Inkluderingstilskuddsutgift {
         beskrivelse = utgift.beskrivelse;
         type = utgift.type;
         tilskuddperiode = utgift.tilskuddperiode;
+        startdato = utgift.startdato;
+        sluttdato = utgift.sluttdato;
+    }
+
+    public Inkluderingstilskuddsutgift(InkluderingstilskuddsutgiftDTO dto) {
+        id = null;
+        navn = dto.navn();
+        beløp = dto.beløp();
+        beskrivelse = dto.beskrivelse();
+        type = dto.type();
+        startdato = dto.startdato();
+        sluttdato = dto.sluttdato();
+    }
+
+    public static List<Inkluderingstilskuddsutgift> map(List<InkluderingstilskuddsutgiftDTO> dto) {
+        return dto.stream().map(Inkluderingstilskuddsutgift::new).toList();
     }
 
     public Inkluderingstilskuddsutgift(InkluderingstilskuddsutgiftDTO dto) {
