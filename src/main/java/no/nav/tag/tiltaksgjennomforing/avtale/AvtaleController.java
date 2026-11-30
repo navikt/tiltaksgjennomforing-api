@@ -9,6 +9,8 @@ import no.nav.security.token.support.core.api.Protected;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggingService;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreInkluderingstilskuddDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
@@ -293,7 +295,7 @@ public class AvtaleController {
     @Transactional
     public ResponseEntity<?> endreAvtale(
             @PathVariable("avtaleId") UUID avtaleId,
-            @RequestBody EndreAvtale endreAvtale,
+            @RequestBody EndreAvtaleDTO endreAvtale,
             @CookieValue("innlogget-part") Avtalerolle innloggetPart,
             @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
     ) {
@@ -311,7 +313,7 @@ public class AvtaleController {
     @PutMapping("/{avtaleId}/dry-run")
     public AvtaleDTO endreAvtaleDryRun(
             @PathVariable("avtaleId") UUID avtaleId,
-            @RequestBody EndreAvtale endreAvtale,
+            @RequestBody EndreAvtaleDTO endreAvtale,
             @CookieValue("innlogget-part") Avtalerolle innloggetPart
     ) {
         Avtalepart avtalepart = innloggingService.hentAvtalepart(innloggetPart);
@@ -580,7 +582,7 @@ public class AvtaleController {
     @Transactional
     public void endreInkluderingstilskudd(
             @PathVariable("avtaleId") UUID avtaleId,
-            @RequestBody EndreInkluderingstilskudd endreInkluderingstilskudd,
+            @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
             @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
     ) {
         Veileder veileder = innloggingService.hentVeileder();
