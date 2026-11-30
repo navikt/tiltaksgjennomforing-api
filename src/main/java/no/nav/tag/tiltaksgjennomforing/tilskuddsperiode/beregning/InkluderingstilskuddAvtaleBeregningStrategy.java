@@ -52,7 +52,7 @@ public class InkluderingstilskuddAvtaleBeregningStrategy extends BeregningStrate
 
     @Override
     public void forleng(LocalDate gammelSluttDato, LocalDate nySluttDato) {
-        // Ikke gjør noe ved forlengig
+        // Ikke gjør noe ved forlenging
     }
 
     @Override
