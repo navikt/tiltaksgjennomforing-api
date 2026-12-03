@@ -27,7 +27,6 @@ import no.nav.tag.tiltaksgjennomforing.utils.Now;
 import no.nav.team_tiltak.felles.persondata.pdl.domene.Diskresjonskode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Value;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -58,8 +57,6 @@ public class InnloggetBrukerTest {
     private AvtaleRepository avtaleRepository;
     private FeatureToggleService featureToggleService;
     private final AltinnTilgangerDto altinn3Organisasjoner = TestData.enAltinnTilgangerDto(Map.of());
-    @Value("${tiltaksgjennomforing.mentor-tilskuddsperioder.enabled}")
-    private boolean mentorTilskuddsperioderEnabled;
 
     @BeforeEach
     public void setup() {
