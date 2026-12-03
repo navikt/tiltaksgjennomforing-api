@@ -36,7 +36,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-@SpringBootTest(properties = {"tiltaksgjennomforing.kafka.enabled=true", "tiltaksgjennomforing.mentor-tilskuddsperioder.enabled=false"})
+@SpringBootTest(properties = "tiltaksgjennomforing.kafka.enabled=true")
 @DirtiesContext
 @ActiveProfiles(Miljø.TEST)
 @EmbeddedKafka(partitions = 1, topics = {Topics.TILTAK_SMS })

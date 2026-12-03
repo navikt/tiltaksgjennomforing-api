@@ -22,9 +22,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SyntetiskFnr
-@SpringBootTest(properties = {
-    "tiltaksgjennomforing.mentor-tilskuddsperioder.enabled=true"
-})
+@SpringBootTest
 @ActiveProfiles(Miljø.TEST)
 public class MentorAvtaleBeregningStrategyTest {
 
