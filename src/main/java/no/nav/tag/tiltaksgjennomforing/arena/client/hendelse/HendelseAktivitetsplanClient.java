@@ -1,12 +1,11 @@
 package no.nav.tag.tiltaksgjennomforing.arena.client.hendelse;
 
 import no.nav.tag.tiltaksgjennomforing.arena.configuration.HendelseAktivitetsplanProperties;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
 import java.util.UUID;
@@ -14,14 +13,14 @@ import java.util.UUID;
 @Component
 public class HendelseAktivitetsplanClient {
     private final String baseUrl;
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
 
     public HendelseAktivitetsplanClient(
         HendelseAktivitetsplanProperties properties,
-        RestTemplate azureRestTemplate
+        @Qualifier("azureRestClient") RestClient azureRestClient
     ) {
         this.baseUrl = properties.getUrl();
-        this.restTemplate = azureRestTemplate;
+        this.restClient = azureRestClient;
     }
 
     public void putAktivitetsplanId(UUID avtaleId, UUID aktivitetsplanId) {
@@ -34,15 +33,13 @@ public class HendelseAktivitetsplanClient {
             resendSisteMelding
         );
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
         try {
-            restTemplate.put(
-                baseUrl + "/tiltak-hendelse-aktivitetsplan/api/avtale/{avtaleId}/aktivitetsplan-id",
-                new HttpEntity<>(request, headers),
-                Map.of("avtaleId", avtaleId.toString())
-            );
+            restClient.put()
+                .uri(baseUrl + "/tiltak-hendelse-aktivitetsplan/api/avtale/{avtaleId}/aktivitetsplan-id", Map.of("avtaleId", avtaleId.toString()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .toBodilessEntity();
         } catch (RestClientException e) {
             throw new RuntimeException(
                 "Klarte ikke å oppdatere aktivitetsplan id i tiltak-hendelse-aktivitetsplan for avtale: " + avtaleId,
@@ -52,15 +49,12 @@ public class HendelseAktivitetsplanClient {
     }
 
     public void postSendSisteMelding(UUID avtaleId) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
         try {
-            restTemplate.postForLocation(
-                baseUrl + "/tiltak-hendelse-aktivitetsplan/api/avtale/{avtaleId}/send-siste-melding",
-                new HttpEntity<>(null, headers),
-                Map.of("avtaleId", avtaleId.toString())
-            );
+            restClient.post()
+                .uri(baseUrl + "/tiltak-hendelse-aktivitetsplan/api/avtale/{avtaleId}/send-siste-melding", Map.of("avtaleId", avtaleId.toString()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .toBodilessEntity();
         } catch (RestClientException e) {
             throw new RuntimeException(
                 "Feil ved ny sending av aktivitetsplanmelding for avtale: " + avtaleId,

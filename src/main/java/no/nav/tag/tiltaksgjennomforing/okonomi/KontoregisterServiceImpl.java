@@ -5,15 +5,14 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.KontoregisterFantIkkeBedriftFe
 import no.nav.tag.tiltaksgjennomforing.exceptions.KontoregisterFeilException;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.CorrelationIdSupplier;
 import no.nav.tag.tiltaksgjennomforing.utils.ConditionalOnPropertyNotEmpty;
-import org.springframework.http.HttpEntity;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 
@@ -24,35 +23,33 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 @ConditionalOnPropertyNotEmpty("tiltaksgjennomforing.kontoregister.realClient")
 public class KontoregisterServiceImpl implements KontoregisterService {
 
-    private final RestTemplate azureRestTemplate;
+    private final RestClient azureRestClient;
     private final String baseUrl;
     private final String navConsumerId;
 
     public KontoregisterServiceImpl(
-        RestTemplate azureRestTemplate,
+        @Qualifier("azureRestClient") RestClient azureRestClient,
         KontoregisterProperties kontoregisterProperties
     ) {
-        this.azureRestTemplate = azureRestTemplate;
+        this.azureRestClient = azureRestClient;
         this.baseUrl = kontoregisterProperties.getUri();
         this.navConsumerId = kontoregisterProperties.getConsumerId();
     }
 
     public String hentKontonummer(String bedriftNr) {
         try {
-            ResponseEntity<KontoregisterResponse> response = azureRestTemplate.exchange(
-                baseUrl + "/{bedriftNr}",
-                HttpMethod.GET,
-                lagRequest(),
-                KontoregisterResponse.class,
-                Map.of("bedriftNr", bedriftNr)
-            );
+            ResponseEntity<KontoregisterResponse> response = azureRestClient.get()
+                .uri(baseUrl + "/{bedriftNr}", Map.of("bedriftNr", bedriftNr))
+                .header("Nav-consumer-Id", navConsumerId)
+                .header("Nav-Call-Id", CorrelationIdSupplier.get())
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .retrieve()
+                .toEntity(KontoregisterResponse.class);
             return response.getBody().getKontonr();
 
         } catch (RestClientException exception) {
-            if (exception instanceof HttpClientErrorException hcee) {
-                if (hcee.getStatusCode() == NOT_FOUND) {
-                    throw new KontoregisterFantIkkeBedriftFeilException();
-                }
+            if (exception instanceof HttpClientErrorException hcee && hcee.getStatusCode().isSameCodeAs(NOT_FOUND)) {
+                throw new KontoregisterFantIkkeBedriftFeilException();
             }
             log.error(
                 "Feil fra kontoregister for bedriftNr={}",
@@ -63,11 +60,4 @@ public class KontoregisterServiceImpl implements KontoregisterService {
         }
     }
 
-    private HttpEntity<String> lagRequest() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("Nav-consumer-Id", navConsumerId);
-        headers.set("Nav-Call-Id", CorrelationIdSupplier.get());
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(headers);
-    }
 }
