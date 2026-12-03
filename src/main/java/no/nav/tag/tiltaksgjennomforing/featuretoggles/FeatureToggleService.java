@@ -48,11 +48,11 @@ public class FeatureToggleService {
 
     public boolean isTiltakSkrivebeskyttet(Tiltakstype tiltakstype) {
         boolean isSkrivebeskyttet = isEnabled(FeatureToggle.MIGRERING_SKRIVEBESKYTTET);
-        return tiltakstype == Tiltakstype.MENTOR && isSkrivebeskyttet;
+        return tiltakstype.isMentor() && isSkrivebeskyttet;
     }
 
     public boolean kanOppretteTiltak(Avtalerolle rolle, Tiltakstype tiltakstype) {
-        if (rolle == Avtalerolle.ARBEIDSGIVER && tiltakstype == Tiltakstype.VTAO) {
+        if (rolle == Avtalerolle.ARBEIDSGIVER && tiltakstype.isVTAO()) {
             return false;
         }
         if (!tiltakstype.isFirearigLonnstilskudd()) {

@@ -36,21 +36,17 @@ public enum Tiltakstype {
         return tiltakskodeArena;
     }
 
-    public boolean isMidlerTidiglonnstilskuddEllerSommerjobbEllerMentor() {
-        return this == Tiltakstype.SOMMERJOBB ||
-            this == Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD ||
-            this == Tiltakstype.MENTOR;
-    }
-
-    public boolean isVariglonnstilskudd() {
-        return this == Tiltakstype.VARIG_LONNSTILSKUDD;
-    }
-
     public boolean isLonnstilskudd() {
-        return this == Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD ||
-            this == Tiltakstype.VARIG_LONNSTILSKUDD ||
-            this == Tiltakstype.FIREARIG_LONNSTILSKUDD ||
-            this == Tiltakstype.SOMMERJOBB;
+        return switch (this) {
+            case MIDLERTIDIG_LONNSTILSKUDD,
+                 VARIG_LONNSTILSKUDD,
+                 SOMMERJOBB,
+                 FIREARIG_LONNSTILSKUDD -> true;
+            case ARBEIDSTRENING,
+                 MENTOR,
+                 INKLUDERINGSTILSKUDD,
+                 VTAO -> false;
+        };
     }
 
     public boolean isSommerjobb() {
@@ -96,5 +92,16 @@ public enum Tiltakstype {
             }
             case null -> throw new IllegalStateException("Tiltakstype kan ikke være null");
         }
+    }
+
+    public boolean harTilskuddsberegning() {
+        return switch (this) {
+            case MIDLERTIDIG_LONNSTILSKUDD,
+                 VARIG_LONNSTILSKUDD,
+                 SOMMERJOBB,
+                 FIREARIG_LONNSTILSKUDD,
+                 MENTOR-> true;
+            case VTAO, INKLUDERINGSTILSKUDD, ARBEIDSTRENING -> false;
+        };
     }
 }

@@ -216,7 +216,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (opprettAvtale.getDeltakerFnr().erUnder16år()) {
             throw new FeilkodeException(Feilkode.SOMMERJOBB_IKKE_GAMMEL_NOK);
         }
-        if (opprettAvtale.getTiltakstype() == Tiltakstype.SOMMERJOBB && opprettAvtale.getDeltakerFnr()
+        if (opprettAvtale.getTiltakstype().isSommerjobb() && opprettAvtale.getDeltakerFnr()
             .erOver30årFørsteJanuar()) {
             throw new FeilkodeException(Feilkode.SOMMERJOBB_FOR_GAMMEL);
         }
@@ -238,7 +238,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (opprettMentorAvtale.getDeltakerFnr().erUnder16år()) {
             throw new FeilkodeException(Feilkode.SOMMERJOBB_IKKE_GAMMEL_NOK);
         }
-        if (opprettMentorAvtale.getTiltakstype() == Tiltakstype.SOMMERJOBB && opprettMentorAvtale.getDeltakerFnr()
+        if (opprettMentorAvtale.getTiltakstype().isSommerjobb() && opprettMentorAvtale.getDeltakerFnr()
             .erOver30årFørsteJanuar()) {
             throw new FeilkodeException(Feilkode.SOMMERJOBB_FOR_GAMMEL);
         }
@@ -1292,13 +1292,9 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
 
     public void endreTilskuddsberegning(EndreTilskuddsberegning endreTilskuddsberegning, NavIdent utførtAv) {
         sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(
-            Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD,
-            Tiltakstype.FIREARIG_LONNSTILSKUDD,
-            Tiltakstype.VARIG_LONNSTILSKUDD,
-            Tiltakstype.SOMMERJOBB,
-            Tiltakstype.MENTOR
-        );
+        if (!tiltakstype.harTilskuddsberegning()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_FEIL_TILTAKSTYPE);
+        }
         if (!erGodkjentAvVeileder()) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_OKONOMI_IKKE_GODKJENT_AVTALE);
         }

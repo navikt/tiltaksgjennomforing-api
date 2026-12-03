@@ -44,7 +44,7 @@ public class VarselFactory {
     }
 
     public List<Varsel> alleParter() {
-        if (avtale.getTiltakstype() == Tiltakstype.MENTOR) {
+        if (avtale.getTiltakstype().isMentor()) {
             return List.of(deltaker(), arbeidsgiver(), veileder(), mentor());
         }
         return List.of(deltaker(), arbeidsgiver(), veileder());
