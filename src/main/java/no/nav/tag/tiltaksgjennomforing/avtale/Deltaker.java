@@ -54,7 +54,7 @@ public class Deltaker extends Avtalepart<Fnr> {
 
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtale) {
-        if (avtale.tiltakstype() == Tiltakstype.MENTOR) {
+        if (avtale.tiltakstype().isMentor()) {
             return avtale.toBuilder()
                 .mentorFnr(null)
                 .gjeldendeInnhold(avtale.gjeldendeInnhold().toBuilder()

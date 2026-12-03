@@ -221,7 +221,7 @@ public abstract class Avtalepart<T extends Identifikator> {
     }
 
     protected boolean erMentorAvtaleMedOpphavArena(Avtale avtale) {
-        return avtale.getTiltakstype() == Tiltakstype.MENTOR
+        return avtale.getTiltakstype().isMentor()
             && avtale.getOpphav() == Avtaleopphav.ARENA;
     }
 }

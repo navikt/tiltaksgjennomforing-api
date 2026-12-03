@@ -169,10 +169,10 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
     @Override
     public boolean avtalenEksisterer(Avtale avtale) {
         if (avtale.getOpphav() == Avtaleopphav.ARENA) {
-            if (avtale.getTiltakstype() == Tiltakstype.MENTOR && !mentorAvtaleErKlarForVisningForEksterne(avtale)) {
+            if (avtale.getTiltakstype().isMentor() && !mentorAvtaleErKlarForVisningForEksterne(avtale)) {
                 return false;
             }
-            if (avtale.getTiltakstype() != Tiltakstype.MENTOR && !avtale.erAvtaleInngått()) {
+            if (!avtale.getTiltakstype().isMentor() && !avtale.erAvtaleInngått()) {
                 return false;
             }
         }

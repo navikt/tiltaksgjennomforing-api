@@ -89,7 +89,7 @@ public class AvtaleTilJournalfoeringMapper {
             avtaleTilJournalfoering.setGodkjentTaushetserklæringAvMentor(DatoUtils.instantTilLocalDate(avtaleInnhold.godkjentTaushetserklæringAvMentor()));
         }
 
-        if (avtale.tiltakstype().equals(Tiltakstype.VTAO)) {
+        if (avtale.tiltakstype().isVTAO()) {
             avtaleTilJournalfoering.setSumLonnstilskudd(VTAO_SATS.hentGjeldendeSats(avtale.opprettetTidspunkt()));
         }
 

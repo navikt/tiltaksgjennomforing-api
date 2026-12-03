@@ -54,7 +54,7 @@ public class LagSmsFraAvtaleHendelse {
     }
     @EventListener
     public void avtaleInngått(AvtaleInngått event) {
-        if(event.getAvtale().getTiltakstype() == Tiltakstype.MENTOR) {
+        if(event.getAvtale().getTiltakstype().isMentor()) {
             var smsTilMentor = smsTilMentor(event.getAvtale(), HendelseType.AVTALE_INNGÅTT);
             lagreOgSendKafkaMelding(smsTilMentor);
         }
