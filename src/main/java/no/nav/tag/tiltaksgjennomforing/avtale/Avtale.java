@@ -807,8 +807,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             );
             throw new AltMåVæreFyltUtException();
         }
-        if (List.of(Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD, Tiltakstype.VARIG_LONNSTILSKUDD, Tiltakstype.SOMMERJOBB)
-            .contains(tiltakstype) &&
+        if (tiltakstype.isLonnstilskudd() &&
             Utils.erNoenTomme(
                 gjeldendeInnhold.getSumLonnstilskudd(),
                 gjeldendeInnhold.getLonnstilskuddProsent(),
@@ -1315,12 +1314,9 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     // Metode for å rydde opp i beregnede felter som ikke har blitt satt etter at lønnstilskuddsprosent manuelt i databasen har blitt satt inn
     public void reberegnLønnstilskudd() {
         sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(
-            Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD,
-            Tiltakstype.VARIG_LONNSTILSKUDD,
-            Tiltakstype.SOMMERJOBB,
-            Tiltakstype.MENTOR
-        );
+        if (!tiltakstype.harTilskuddsberegning()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_FEIL_TILTAKSTYPE);
+        }
         if (gjeldendeInnhold.getSumLonnstilskudd() == null && Utils.erIkkeTomme(
             gjeldendeInnhold.getLonnstilskuddProsent(),
             gjeldendeInnhold.getArbeidsgiveravgift(),
