@@ -4,13 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
 import no.nav.tag.tiltaksgjennomforing.brev.postadresse.exception.RegoppslagSecurityException;
 import no.nav.tag.tiltaksgjennomforing.brev.postadresse.exception.RegoppslagTechnicalException;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Optional;
 
@@ -24,14 +23,14 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 @Slf4j
 @Component
 public class PostadresseClient {
-	private final RestTemplate azureRestTemplate;
+	private final RestClient azureRestClient;
 	private final String baseUrlForRegoppslagAPI;
 
 	public PostadresseClient(
-		RestTemplate azureRestTemplate,
+		@Qualifier("azureRestClient") RestClient azureRestClient,
 		RegoppslagProperties regoppslagProperties
 	) {
-		this.azureRestTemplate = azureRestTemplate;
+		this.azureRestClient = azureRestClient;
 		this.baseUrlForRegoppslagAPI = regoppslagProperties.getUri().toString();
 	}
 
@@ -41,18 +40,12 @@ public class PostadresseClient {
 
 	Optional<PostadresseResponse> hentPostadresseHvisTilgjengelig(Fnr fnr) {
 		try {
-			HttpHeaders headers = new HttpHeaders();
-			headers.setContentType(MediaType.APPLICATION_JSON);
-
-			HttpEntity<PostadresseRequest> request = new HttpEntity<>(PostadresseRequest.builder()
-				.ident(fnr.asString())
-				.build(), headers);
-
-			PostadresseResponse response = azureRestTemplate.postForObject(
-				baseUrlForRegoppslagAPI + "/postadresse",
-				request,
-				PostadresseResponse.class
-			);
+			PostadresseResponse response = azureRestClient.post()
+				.uri(baseUrlForRegoppslagAPI + "/postadresse")
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(PostadresseRequest.builder().ident(fnr.asString()).build())
+				.retrieve()
+				.body(PostadresseResponse.class);
 			if (response == null || response.adresse() == null) {
 				log.info("Fant ikke respons/adresse fra Regoppslag. Returnerer Optional.empty().");
 				return Optional.empty();

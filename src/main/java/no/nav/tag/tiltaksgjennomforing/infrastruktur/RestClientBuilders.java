@@ -1,11 +1,11 @@
 package no.nav.tag.tiltaksgjennomforing.infrastruktur;
 
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.restclient.RestTemplateBuilder;
+import org.springframework.web.client.RestClient;
 
-public final class RestTemplateBuilders {
+public final class RestClientBuilders {
 
-    private RestTemplateBuilders() {
+    private RestClientBuilders() {
     }
 
     /**
@@ -17,8 +17,11 @@ public final class RestTemplateBuilders {
      * {@code java.util.zip.ZipException: incorrect header check}. Skrur derfor av
      * klient-side dekomprimering for å gjenopprette oppførselen fra Spring Boot 3.
      */
-    public static RestTemplateBuilder utenKomprimering(RestTemplateBuilder restTemplateBuilder) {
-        return restTemplateBuilder.requestFactoryBuilder(ClientHttpRequestFactoryBuilder.jdk()
-            .withCustomizer(factory -> factory.enableCompression(false)));
+    public static RestClient.Builder utenKomprimering(RestClient.Builder restClientBuilder) {
+        return restClientBuilder.requestFactory(
+            ClientHttpRequestFactoryBuilder.jdk()
+                .withCustomizer(factory -> factory.enableCompression(false))
+                .build()
+        );
     }
 }

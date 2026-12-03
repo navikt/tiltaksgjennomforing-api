@@ -4,16 +4,15 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
+import no.nav.tag.tiltaksgjennomforing.infrastruktur.RestClientBuilders;
 import no.bekk.bekkopen.person.FodselsnummerValidator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.web.client.RestTemplate;
-import no.nav.tag.tiltaksgjennomforing.infrastruktur.RestTemplateBuilders;
+import org.springframework.web.client.RestClient;
 
 import javax.sql.DataSource;
 import java.util.concurrent.Executor;
@@ -38,8 +37,8 @@ class TiltaksgjennomforingConfiguration {
     }
 
     @Bean
-    public RestTemplate noAuthRestTemplate(RestTemplateBuilder restTemplateBuilder) {
-        return RestTemplateBuilders.utenKomprimering(restTemplateBuilder).build();
+    public RestClient noAuthRestClient(RestClient.Builder restClientBuilder) {
+        return RestClientBuilders.utenKomprimering(restClientBuilder).build();
     }
 
     @Bean

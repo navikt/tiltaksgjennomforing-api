@@ -1,8 +1,6 @@
 package no.nav.tag.tiltaksgjennomforing.brev.digitalkontaktinformasjon;
 
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
-import no.nav.tag.tiltaksgjennomforing.brev.digitalkontaktinformasjon.DigitalKontaktinformasjonClient;
-import no.nav.tag.tiltaksgjennomforing.brev.digitalkontaktinformasjon.DigitalkontaktInfoProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -10,8 +8,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
 
@@ -31,13 +29,13 @@ class DigitalKontaktinformasjonClientTest {
 
     @BeforeEach
     void setUp() {
-        RestTemplate restTemplate = new RestTemplate();
-        server = MockRestServiceServer.createServer(restTemplate);
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
 
         DigitalkontaktInfoProperties digitalkontaktInfoProperties = new DigitalkontaktInfoProperties();
         digitalkontaktInfoProperties.setUri(URI.create("https://krr.example"));
 
-        digitalKontaktinformasjonClient = new DigitalKontaktinformasjonClient(restTemplate,
+        digitalKontaktinformasjonClient = new DigitalKontaktinformasjonClient(builder.build(),
             digitalkontaktInfoProperties
         );
     }

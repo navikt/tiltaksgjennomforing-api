@@ -6,26 +6,25 @@ import no.nav.tag.tiltaksgjennomforing.avtale.Avtalerolle;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.journalfoering.AvtaleTilJournalfoering;
 import no.nav.tag.tiltaksgjennomforing.journalfoering.AvtaleTilJournalfoeringMapper;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 @Service
 @Slf4j
 public class PdfgenService {
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final PdfgenProperties pdfgenProperties;
     private final MeterRegistry meterRegistry;
 
     public PdfgenService(
-        RestTemplate noAuthRestTemplate,
+        @Qualifier("noAuthRestClient") RestClient noAuthRestClient,
         PdfgenProperties pdfgenProperties,
         MeterRegistry meterRegistry
     ) {
-        this.restTemplate = noAuthRestTemplate;
+        this.restClient = noAuthRestClient;
         this.pdfgenProperties = pdfgenProperties;
         this.meterRegistry = meterRegistry;
     }
@@ -33,11 +32,13 @@ public class PdfgenService {
     public byte[] avtalePdf(AvtaleDTO avtale, Avtalerolle avtalerolle) {
         var avtaleTilJournalfoering = AvtaleTilJournalfoeringMapper.tilJournalfoering(avtale.gjeldendeInnhold(), avtale, avtalerolle);
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<AvtaleTilJournalfoering> request = new HttpEntity<>(avtaleTilJournalfoering, headers);
             String url = pdfgenProperties.getUri() + "/tiltak-avtale/" + avtale.tiltakstype().name().toLowerCase().replace("_", "-");
-            byte[] bytes = restTemplate.postForObject(url, request, byte[].class);
+            byte[] bytes = restClient.post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(avtaleTilJournalfoering)
+                .retrieve()
+                .body(byte[].class);
             meterRegistry.counter("tiltaksgjennomforing.pdf.ok", "avtalerolle", avtalerolle.name()).increment();
             return bytes;
         } catch (RestClientException e) {

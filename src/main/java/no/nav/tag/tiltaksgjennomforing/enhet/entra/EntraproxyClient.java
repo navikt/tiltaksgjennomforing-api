@@ -2,13 +2,13 @@ package no.nav.tag.tiltaksgjennomforing.enhet.entra;
 
 import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.avtale.NavIdent;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
 import java.util.Map;
@@ -17,25 +17,22 @@ import java.util.Map;
 @Component
 class EntraproxyClient {
     private final String baseUrl;
-    private final RestTemplate azureRestTemplate;
+    private final RestClient azureRestClient;
 
     public EntraproxyClient(
         EntraproxyProperties properties,
-        RestTemplate azureRestTemplate
+        @Qualifier("azureRestClient") RestClient azureRestClient
     ) {
         this.baseUrl = properties.getUri().toString();
-        this.azureRestTemplate = azureRestTemplate;
+        this.azureRestClient = azureRestClient;
     }
 
     public List<EntraproxyEnhet> hentEnheterNavAnsattHarTilgangTil(NavIdent ident) {
         try {
-            ResponseEntity<List<EntraproxyEnhet>> respons = azureRestTemplate.exchange(
-                baseUrl + "/api/v1/enhet/ansatt/{navIdent}",
-                HttpMethod.GET,
-                null,
-                new ParameterizedTypeReference<>() {},
-                Map.of("navIdent", ident.asString())
-            );
+            ResponseEntity<List<EntraproxyEnhet>> respons = azureRestClient.get()
+                .uri(baseUrl + "/api/v1/enhet/ansatt/{navIdent}", Map.of("navIdent", ident.asString()))
+                .retrieve()
+                .toEntity(new ParameterizedTypeReference<>() {});
 
             if (respons.getBody() == null) {
                 log.warn("Tom liste. Fant ingen enheter for ident {}", ident);
