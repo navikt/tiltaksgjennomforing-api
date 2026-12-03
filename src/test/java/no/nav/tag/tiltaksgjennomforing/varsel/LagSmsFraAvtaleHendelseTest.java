@@ -9,12 +9,16 @@ import no.nav.tag.tiltaksgjennomforing.avtale.Deltaker;
 import no.nav.tag.tiltaksgjennomforing.avtale.HendelseType;
 import no.nav.tag.tiltaksgjennomforing.avtale.RefusjonKontaktperson;
 import no.nav.tag.tiltaksgjennomforing.avtale.TestData;
+import no.nav.tag.tiltaksgjennomforing.avtale.Tiltakstype;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FakeUnleash;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.kafka.Topics;
 import no.nav.tag.tiltaksgjennomforing.varsel.kafka.SmsProducer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.kafka.test.context.EmbeddedKafka;
@@ -90,50 +94,37 @@ class LagSmsFraAvtaleHendelseTest {
     }
 
     @Test
-    void refusjon_sommerjobb_klar_revarsel() throws JacksonException {
-        Avtale avtale = TestData.enSommerjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        LocalDate fristForGodkjenning = LocalDate.of(2022,04,05);
-        // I et reelt scenario kan ikke refusjonRevarsel bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonRevarsel(fristForGodkjenning);
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen nærmer seg for å søke om refusjon for tilskudd til sommerjobb for avtale med nr: %s. Frist for å søke er %s. Søk om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr(), fristForGodkjenning);
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KLAR_REVARSEL, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_midlertidig_lonnstilskudd_klar_revarsel() throws JacksonException {
-        Avtale avtale = TestData.enMidlertidigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        LocalDate fristForGodkjenning = LocalDate.of(2022,04,05);
-        // I et reelt scenario kan ikke refusjonRevarsel bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonRevarsel(fristForGodkjenning);
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen nærmer seg for å søke om refusjon for tilskudd til midlertidig lønnstilskudd for avtale med nr: %s. Frist for å søke er %s. Søk om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr(), fristForGodkjenning);
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KLAR_REVARSEL, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_varig_lonnstilskudd_klar_revarsel() throws JacksonException {
-        Avtale avtale = TestData.enVarigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        LocalDate fristForGodkjenning = LocalDate.of(2022,04,05);
-        // I et reelt scenario kan ikke refusjonRevarsel bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonRevarsel(fristForGodkjenning);
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen nærmer seg for å søke om refusjon for tilskudd til varig lønnstilskudd for avtale med nr: %s. Frist for å søke er %s. Søk om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr(), fristForGodkjenning);
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KLAR_REVARSEL, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_mentor_klar_revarsel() throws JacksonException {
+    void refusjon_mentor_klar_revarsel_skal_ikke_sende_sms() throws JacksonException {
         Avtale avtale = TestData.enMentorAvtaleUsignert();
         avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        LocalDate fristForGodkjenning = LocalDate.of(2022,04,05);
-        // I et reelt scenario kan ikke refusjonRevarsel bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
+        avtale.refusjonRevarsel(LocalDate.of(2026, 12, 15));
+        avtaleRepository.save(avtale);
+
+        assertThat(smsRepository.findAll())
+                .filteredOn(sms -> sms.getAvtaleId().equals(avtale.getId())
+                        && sms.getHendelseType() == HendelseType.REFUSJON_KLAR_REVARSEL)
+                .isEmpty();
+        verify(smsProducer, never()).sendSmsVarselMeldingTilKafka(argThat(sms ->
+                sms.getAvtaleId().equals(avtale.getId())
+                        && sms.getHendelseType() == HendelseType.REFUSJON_KLAR_REVARSEL));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "SOMMERJOBB, sommerjobb",
+            "MIDLERTIDIG_LONNSTILSKUDD, midlertidig lønnstilskudd",
+            "VARIG_LONNSTILSKUDD, varig lønnstilskudd",
+            "FIREARIG_LONNSTILSKUDD, fireårig lønnstilskudd for unge",
+            "INKLUDERINGSTILSKUDD, inkluderingstilskudd"
+    })
+    void refusjon_med_manuell_utfylling_skal_sende_revarsel(Tiltakstype tiltakstype, String tiltakNavn) throws JacksonException {
+        Avtale avtale = TestData.enAvtaleOpprettetAvArbeidsgiver(tiltakstype);
+        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
+        LocalDate fristForGodkjenning = LocalDate.of(2026, 12, 15);
         avtale.refusjonRevarsel(fristForGodkjenning);
         avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen nærmer seg for å søke om refusjon for tilskudd til mentor for avtale med nr: %s. Frist for å søke er %s. Søk om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr(), fristForGodkjenning);
+
+        String meldingstekst = String.format("Fristen nærmer seg for å søke om refusjon for tilskudd til %s for avtale med nr: %s. Frist for å søke er %s. Søk om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", tiltakNavn, avtale.getAvtaleNr(), fristForGodkjenning);
         assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KLAR_REVARSEL, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
 
@@ -149,49 +140,31 @@ class LagSmsFraAvtaleHendelseTest {
         assertSmsIkkeOpprettetEllerSendt(HendelseType.REFUSJON_KLAR_REVARSEL, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
 
-    @Test
-    void refusjon_sommerjobb_frist_forlenget() throws JacksonException {
-        Avtale avtale = TestData.enSommerjobbAvtale();
+    @ParameterizedTest
+    @EnumSource(value = Tiltakstype.class, names = {
+            "SOMMERJOBB", "MIDLERTIDIG_LONNSTILSKUDD", "VARIG_LONNSTILSKUDD",
+            "FIREARIG_LONNSTILSKUDD", "INKLUDERINGSTILSKUDD"
+    })
+    void refusjon_med_manuell_utfylling_skal_varsle_om_forlenget_frist(Tiltakstype tiltakstype) throws JacksonException {
+        Avtale avtale = TestData.enAvtaleOpprettetAvArbeidsgiver(tiltakstype);
         avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonFristForlenget bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
         avtale.refusjonFristForlenget();
         avtaleRepository.save(avtale);
+
         String meldingstekst = String.format("Fristen for å godkjenne refusjon for avtale med nr: %s har blitt forlenget. Du kan sjekke fristen og søke om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
         assertSmsOpprettetOgSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
-
-    @Test
-    void refusjon_midlertidig_lonnstilskudd_frist_forlenget() throws JacksonException {
-        Avtale avtale = TestData.enMidlertidigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonFristForlenget bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonFristForlenget();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen for å godkjenne refusjon for avtale med nr: %s har blitt forlenget. Du kan sjekke fristen og søke om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_varig_lonnstilskudd_frist_forlenget() throws JacksonException {
-        Avtale avtale = TestData.enVarigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonFristForlenget bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonFristForlenget();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Fristen for å godkjenne refusjon for avtale med nr: %s har blitt forlenget. Du kan sjekke fristen og søke om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
 
     @Test
     void refusjon_mentor_frist_forlenget() throws JacksonException {
+        // Mentor-refusjoner har automatisk innsending og behøver derfor ikke sms-varsler.
         Avtale avtale = TestData.enMentorAvtaleUsignert();
         avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
         // I et reelt scenario kan ikke refusjonFristForlenget bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
         avtale.refusjonFristForlenget();
         avtaleRepository.save(avtale);
         String meldingstekst = String.format("Fristen for å godkjenne refusjon for avtale med nr: %s har blitt forlenget. Du kan sjekke fristen og søke om refusjon her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
+        assertSmsIkkeOpprettetEllerSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
 
     @Test
@@ -205,59 +178,16 @@ class LagSmsFraAvtaleHendelseTest {
         assertSmsIkkeOpprettetEllerSendt(HendelseType.REFUSJON_FRIST_FORLENGET, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
 
-    @Test
-    void refusjon_sommerjobb_korrigert() throws JacksonException {
-        Avtale avtale = TestData.enSommerjobbAvtale();
+    @ParameterizedTest
+    @EnumSource(Tiltakstype.class)
+    void korrigert_refusjon_skal_varsles_for_alle_tiltakstyper(Tiltakstype tiltakstype) throws JacksonException {
+        Avtale avtale = TestData.enAvtaleOpprettetAvArbeidsgiver(tiltakstype);
         avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonKorrigert bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
         avtale.refusjonKorrigert();
         avtaleRepository.save(avtale);
+
         String meldingstekst = String.format("Tidligere innsendt refusjon på avtale med nr %d er korrigert. Se detaljer her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
         assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KORRIGERT, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_midlertidig_lonnstilskudd_korrigert() throws JacksonException {
-        Avtale avtale = TestData.enMidlertidigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonKorrigert bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonKorrigert();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Tidligere innsendt refusjon på avtale med nr %d er korrigert. Se detaljer her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KORRIGERT, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_varig_lonnstilskudd_korrigert() throws JacksonException {
-        Avtale avtale = TestData.enVarigLonnstilskuddsjobbAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonKorrigert bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonKorrigert();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Tidligere innsendt refusjon på avtale med nr %d er korrigert. Se detaljer her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KORRIGERT, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_mentor_korrigert() throws JacksonException {
-        Avtale avtale = TestData.enMentorAvtaleUsignert();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonKorrigert bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonKorrigert();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Tidligere innsendt refusjon på avtale med nr %d er korrigert. Se detaljer her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsOpprettetOgSendt(HendelseType.REFUSJON_KORRIGERT, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
-    }
-
-    @Test
-    void refusjon_arbeidstrening_korrigert() throws JacksonException {
-        Avtale avtale = TestData.enArbeidstreningAvtale();
-        avtale.getGjeldendeInnhold().setArbeidsgiverTlf("41234567");
-        // I et reelt scenario kan ikke refusjonKorrigert bli kalt uten at avtalen er godkjent av alle parter+beslutter ++
-        avtale.refusjonKorrigert();
-        avtaleRepository.save(avtale);
-        String meldingstekst = String.format("Tidligere innsendt refusjon på avtale med nr %d er korrigert. Se detaljer her: https://tiltak-refusjon.nav.no. Hilsen Nav.", avtale.getAvtaleNr());
-        assertSmsIkkeOpprettetEllerSendt(HendelseType.REFUSJON_KORRIGERT, avtale.getId(), avtale.getGjeldendeInnhold().getArbeidsgiverTlf(), meldingstekst);
     }
 
     @Test

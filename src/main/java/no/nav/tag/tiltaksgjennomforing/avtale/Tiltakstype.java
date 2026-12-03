@@ -94,6 +94,20 @@ public enum Tiltakstype {
         }
     }
 
+    public boolean harManuellRefusjonsutfylling() {
+        return switch (this) {
+            case MIDLERTIDIG_LONNSTILSKUDD,
+                 VARIG_LONNSTILSKUDD,
+                 INKLUDERINGSTILSKUDD,
+                 SOMMERJOBB,
+                 FIREARIG_LONNSTILSKUDD -> true;
+            // VTAO og mentor utbetales automatisk
+            case VTAO, MENTOR -> false;
+            // Arbeidstrening har ikke refusjoner
+            case ARBEIDSTRENING -> false;
+        };
+    }
+
     public boolean harTilskuddsberegning() {
         return switch (this) {
             case MIDLERTIDIG_LONNSTILSKUDD,
