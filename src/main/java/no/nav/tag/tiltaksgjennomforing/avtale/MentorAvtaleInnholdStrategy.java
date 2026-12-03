@@ -50,8 +50,6 @@ public class MentorAvtaleInnholdStrategy extends BaseAvtaleInnholdStrategy {
                 nyAvtale.getMentorValgtLonnstypeBelop(),
                 nyAvtale.getStillingprosent()
             ));
-        } else if (nyAvtale.getMentorTimelonn() != null) {
-            avtaleInnhold.setMentorTimelonn(nyAvtale.getMentorTimelonn());
         } else {
             avtaleInnhold.setMentorTimelonn(null);
         }
