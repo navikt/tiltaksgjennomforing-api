@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public class MentorAvtaleInnholdStrategy extends BaseAvtaleInnholdStrategy {
-    private MentorBeregningStrategy mentorBeregningStrategy;
+    private final MentorBeregningStrategy mentorBeregningStrategy;
 
     public MentorAvtaleInnholdStrategy(AvtaleInnhold avtaleInnhold) {
         super(avtaleInnhold);
@@ -28,7 +28,6 @@ public class MentorAvtaleInnholdStrategy extends BaseAvtaleInnholdStrategy {
         avtaleInnhold.setMentorOppgaver(nyAvtale.getMentorOppgaver());
         avtaleInnhold.setMentorAntallTimer(nyAvtale.getMentorAntallTimer());
         avtaleInnhold.setMentorTlf(nyAvtale.getMentorTlf());
-        avtaleInnhold.setMentorTimelonn(nyAvtale.getMentorTimelonn());
         avtaleInnhold.setHarFamilietilknytning(nyAvtale.getHarFamilietilknytning());
         avtaleInnhold.setFamilietilknytningForklaring(nyAvtale.getFamilietilknytningForklaring());
         avtaleInnhold.setManedslonn(nyAvtale.getManedslonn());
@@ -51,6 +50,8 @@ public class MentorAvtaleInnholdStrategy extends BaseAvtaleInnholdStrategy {
                 nyAvtale.getMentorValgtLonnstypeBelop(),
                 nyAvtale.getStillingprosent()
             ));
+        } else {
+            avtaleInnhold.setMentorTimelonn(null);
         }
         mentorBeregningStrategy.reberegnTotal();
 
