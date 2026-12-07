@@ -31,7 +31,7 @@
         <tiltak-persondata.version>2026.04.28_07.58-d9e06b02d7f3</tiltak-persondata.version>
         <token-client-spring.version>6.0.12</token-client-spring.version>
         <token-validation-spring.version>6.0.12</token-validation-spring.version>
-        <unleash-client-java.version>12.3.2</unleash-client-java.version>
+        <unleash-client-java.version>12.3.3</unleash-client-java.version>
         <vault-jdbc.version>1.4.1</vault-jdbc.version>
         <wiremock-standalone.version>3.13.2</wiremock-standalone.version>
     </properties>
