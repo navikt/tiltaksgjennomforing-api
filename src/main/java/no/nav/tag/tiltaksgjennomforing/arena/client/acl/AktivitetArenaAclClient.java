@@ -3,29 +3,28 @@ package no.nav.tag.tiltaksgjennomforing.arena.client.acl;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import no.nav.tag.tiltaksgjennomforing.arena.configuration.AktivitetArenaAclProperties;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
 
 @Component
 public class AktivitetArenaAclClient {
     private final String baseUrl;
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final ObjectMapper objectMapper;
 
     public AktivitetArenaAclClient(
         AktivitetArenaAclProperties properties,
-        RestTemplate azureRestTemplate,
+        @Qualifier("azureRestClient") RestClient azureRestClient,
         ObjectMapper objectMapper
     ) {
         this.baseUrl = properties.getUrl();
-        this.restTemplate = azureRestTemplate;
+        this.restClient = azureRestClient;
         this.objectMapper = objectMapper;
     }
 
@@ -35,14 +34,12 @@ public class AktivitetArenaAclClient {
             AktivitetArenaAclTranslationAktivitetKategori.TILTAKSAKTIVITET
         );
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<String> response = restTemplate.postForEntity(
-            baseUrl + "/api/translation/arenaid",
-            new HttpEntity<>(request, headers),
-            String.class
-        );
+        ResponseEntity<String> response = restClient.post()
+            .uri(baseUrl + "/api/translation/arenaid")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .toEntity(String.class);
 
         if (response.getStatusCode() == HttpStatus.NOT_FOUND) {
             throw new RuntimeException("AktivitetsId ble ikke funnet for deltakerId: " + deltakerId);

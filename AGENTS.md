@@ -166,7 +166,7 @@ Use the existing solution for each concern. Do not introduce a parallel variant.
   - System endpoints (`system` issuer): `@ProtectedWithClaims(issuer = "system")` plus `InnloggingService.validerSystembruker()` (see `journalfoering/InternalAvtaleController`).
   - Admin endpoints (`azure-access-token`): `@ProtectedWithClaims` with issuer and AD group claims (see `avtale/admin/AdminController`). These do not use `hentAvtalepart`.
 - Mark endpoints that return personal data with `@AuditLogging` (`infrastruktur/auditing/`).
-- Outbound HTTP uses `RestTemplate` (one `RestClient`, in `PoaoTilgangHttpRetryKlient`), with tokens from `token-client-spring` registrations (`no.nav.security.jwt.client.registration`). Helpers are in `infrastruktur/RestTemplateBuilders.java`. Copy the setup of an existing client in the same area.
+- Outbound HTTP uses Spring `RestClient` (`azureRestClient` and `noAuthRestClient`), with tokens from `token-client-spring` registrations (`no.nav.security.jwt.client.registration`). Helpers are in `infrastruktur/RestClientBuilders.java`. (`PoaoTilgangHttpRetryKlient` uses `no.nav.common.rest.client.RestClient` with OkHttp.) Copy the setup of an existing client in the same area.
 
 ### Feature toggles
 

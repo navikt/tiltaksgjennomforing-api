@@ -2,16 +2,14 @@ package no.nav.tag.tiltaksgjennomforing.brev.digitalkontaktinformasjon;
 
 import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.net.URI;
 import java.util.List;
@@ -35,13 +33,13 @@ public class DigitalKontaktinformasjonClient {
 
     private static final String KRR_PERSON_ENDEPUNKT = "/rest/v1/personer";
 
-    private final RestTemplate azureRestTemplate;
+    private final RestClient azureRestClient;
     private final URI baseUri;
 
-    public DigitalKontaktinformasjonClient(RestTemplate azureRestTemplate,
+    public DigitalKontaktinformasjonClient(@Qualifier("azureRestClient") RestClient azureRestClient,
                                            DigitalkontaktInfoProperties digitalkontaktInfoProperties
     ) {
-        this.azureRestTemplate = azureRestTemplate;
+        this.azureRestClient = azureRestClient;
         this.baseUri = Objects.requireNonNull(digitalkontaktInfoProperties.getUri(), "KRR URI må være konfigurert");
     }
 
@@ -51,20 +49,13 @@ public class DigitalKontaktinformasjonClient {
 
     Optional<Boolean> hentErPersonReservertMotDigitalKontakt(Fnr fnr) {
         try {
-            HttpHeaders headers = new HttpHeaders();
-            headers.setAccept(List.of(MediaType.APPLICATION_JSON));
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<PersonKontaktinformasjonRequest> request = new HttpEntity<>(
-                new PersonKontaktinformasjonRequest(List.of(fnr.asString())),
-                headers
-            );
-
-            ResponseEntity<PersonKontaktinformasjonRespons> respons = azureRestTemplate.exchange(
-                baseUri + KRR_PERSON_ENDEPUNKT,
-                HttpMethod.POST,
-                request,
-                PersonKontaktinformasjonRespons.class
-            );
+            ResponseEntity<PersonKontaktinformasjonRespons> respons = azureRestClient.post()
+                .uri(baseUri + KRR_PERSON_ENDEPUNKT)
+                .accept(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new PersonKontaktinformasjonRequest(List.of(fnr.asString())))
+                .retrieve()
+                .toEntity(PersonKontaktinformasjonRespons.class);
 
             if (!respons.getStatusCode().is2xxSuccessful()) {
                 if (respons.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {

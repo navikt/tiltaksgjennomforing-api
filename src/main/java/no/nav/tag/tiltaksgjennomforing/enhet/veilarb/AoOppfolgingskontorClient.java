@@ -4,15 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.cache.CacheConfig;
 import no.nav.tag.tiltaksgjennomforing.logging.TeamLogs;
 import no.nav.tag.tiltaksgjennomforing.utils.GraphqlUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 import java.util.Optional;
@@ -24,14 +21,14 @@ class AoOppfolgingskontorClient {
 
     private static final String KONTOR_TILHORIGHET_QUERY = GraphqlUtils.lesQuery("graphql/kontorTilhorighet.graphql");
 
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final AoOppfolgingskontorProperties properties;
 
     public AoOppfolgingskontorClient(
-            RestTemplate azureRestTemplate,
+            @Qualifier("azureRestClient") RestClient azureRestClient,
             AoOppfolgingskontorProperties properties
     ) {
-        this.restTemplate = azureRestTemplate;
+        this.restClient = azureRestClient;
         this.properties = properties;
     }
 
@@ -40,20 +37,15 @@ class AoOppfolgingskontorClient {
     public Optional<Oppfolgingskontor> hentOppfolgingskontor(HentOppfolgingskontorRequest request) {
         log.info("Henter oppfølgingskontor fra ao-oppfolgingskontor");
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-
         GraphqlRequest body = new GraphqlRequest(KONTOR_TILHORIGHET_QUERY, Map.of("ident", request.fnr()));
 
-        ResponseEntity<KontorTilhorighetGraphqlRespons> response = restTemplate.exchange(
-                properties.getUrl() + "/graphql",
-                HttpMethod.POST,
-                new HttpEntity<>(body, headers),
-                KontorTilhorighetGraphqlRespons.class
-        );
-
-        KontorTilhorighetGraphqlRespons respons = response.getBody();
+        KontorTilhorighetGraphqlRespons respons = restClient.post()
+            .uri(properties.getUrl() + "/graphql")
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(KontorTilhorighetGraphqlRespons.class);
         if (respons == null) {
             return Optional.empty();
         }

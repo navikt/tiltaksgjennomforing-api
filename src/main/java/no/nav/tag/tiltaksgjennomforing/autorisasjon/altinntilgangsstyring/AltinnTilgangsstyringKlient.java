@@ -4,12 +4,13 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
 import no.nav.tag.tiltaksgjennomforing.exceptions.AltinnFeilException;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.cache.CacheConfig;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-import org.springframework.web.client.RestTemplate;
 
 import java.net.URI;
 
@@ -17,14 +18,14 @@ import java.net.URI;
 @Slf4j
 public class AltinnTilgangsstyringKlient {
     private final URI arbeidsgiverAltinnTilgangerUri;
-    private final RestTemplate azureRestTemplate;
+    private final RestClient azureRestClient;
 
     public AltinnTilgangsstyringKlient(
             AltinnTilgangsstyringProperties altinnTilgangsstyringProperties,
-            RestTemplate azureRestTemplate
+            @Qualifier("azureRestClient") RestClient azureRestClient
     ) {
         this.arbeidsgiverAltinnTilgangerUri = altinnTilgangsstyringProperties.getArbeidsgiverAltinnTilgangerUri();
-        this.azureRestTemplate = azureRestTemplate;
+        this.azureRestClient = azureRestClient;
     }
 
     @Cacheable(CacheConfig.ALTINN_CACHE)
@@ -32,11 +33,10 @@ public class AltinnTilgangsstyringKlient {
     public AltinnTilgangerResponse kallAltinn3(Fnr fnrSomCacheParameter) {
         AltinnTilgangerResponse response;
         try {
-            response = azureRestTemplate.postForObject(
-                arbeidsgiverAltinnTilgangerUri,
-                null,
-                AltinnTilgangerResponse.class
-            );
+            response = azureRestClient.post()
+                .uri(arbeidsgiverAltinnTilgangerUri)
+                .retrieve()
+                .body(AltinnTilgangerResponse.class);
         } catch (RestClientResponseException e) {
             log.error("HTTP-feil fra arbeidsgiver-altinn-tilganger: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString(), e);
             throw new AltinnFeilException();
