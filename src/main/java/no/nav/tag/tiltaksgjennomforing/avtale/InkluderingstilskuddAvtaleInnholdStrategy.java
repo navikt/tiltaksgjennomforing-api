@@ -84,8 +84,20 @@ public class InkluderingstilskuddAvtaleInnholdStrategy extends BaseAvtaleInnhold
 
     @Override
     public void sjekkGodkjenning() {
-        if (FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD) && avtaleInnhold.getInkluderingstilskuddsutgift().stream().anyMatch(i -> i.getTilskuddperiode() == null)) {
+        if (!FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD)) {
+            return;
+        }
+
+        boolean noenUtgifterManglerTilskuddsperioder = avtaleInnhold.getInkluderingstilskuddsutgift()
+            .stream()
+            .anyMatch(i -> i.getTilskuddperiode() == null);
+        if (noenUtgifterManglerTilskuddsperioder) {
             throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_UTGIFT_MANGLER_TILSKUDDSPERIODE);
+        }
+
+        boolean noenUtgifterManglerType = avtaleInnhold.getInkluderingstilskuddsutgift().stream().anyMatch(i -> i.getType() == null);
+        if (noenUtgifterManglerType) {
+            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_UTGIFT_MANGLER_TYPE);
         }
     }
 }
