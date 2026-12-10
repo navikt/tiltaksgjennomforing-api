@@ -7,7 +7,19 @@ public enum TilskuddPeriodeStatus {
         return this == UBEHANDLET || this == GODKJENT;
     }
 
+    public boolean erUbehandletEllerGodkjentEllerAvslatt() {
+        return this == UBEHANDLET || this == GODKJENT || this == AVSLÅTT;
+    }
+
     public boolean erGodkjent() {
         return this == GODKJENT;
+    }
+
+    public boolean erUbehandlet() {
+        return this == UBEHANDLET;
+    }
+
+    public boolean erAvslatt() {
+        return this == AVSLÅTT;
     }
 }
