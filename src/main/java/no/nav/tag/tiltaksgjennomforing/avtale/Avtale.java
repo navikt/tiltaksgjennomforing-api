@@ -1476,9 +1476,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             if (ts.getStatus().erUbehandlet()) {
                 ts.setStatus(TilskuddPeriodeStatus.ANNULLERT);
             }
-            if (ts.getStatus().erAvslatt()) {
-                ts.setAktiv(false);
-            }
+            ts.setAktiv(false);
             tilskuddPeriode.add(ts);
         });
 
