@@ -259,4 +259,13 @@ public class AvtaleInnhold {
         setMentorTimelonn(endreOmMentor.getMentorTimelonn());
         setMentorOppgaver(endreOmMentor.getMentorOppgaver());
     }
+
+    public boolean overskriderInkluderingstilskuddMaksbelop() {
+        int belop = inkluderingstilskuddsutgift.stream()
+            .map(Inkluderingstilskuddsutgift::getBeløp)
+            .reduce(0, Integer::sum);
+
+        return belop > InkluderingstilskuddAvtaleInnholdStrategy.getInkluderingstilskuddSats(avtale.getGjeldendeInnhold().getSluttDato());
+    }
+
 }
