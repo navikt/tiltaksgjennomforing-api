@@ -636,6 +636,28 @@ public class AvtaleControllerTest {
         assertThat(hentetAvtale.enhetOppfolging()).isNull();
     }
 
+    @Disabled("TODO: implementer når feltpolicyen er avklart")
+    @Test
+    public void begrenset_visning_beholder_navn_og_arbeidsgiverfelter_men_utelater_navenheter() {
+        // TODO: Sett navn og arbeidsgivertillatte felt samt begge enhetene på avtalen.
+        // Forventning: navn og arbeidsgivertillatte felt beholdes i responsen.
+        // Forventning: enhetGeografisk og enhetOppfolging utelates selv om begge er satt.
+    }
+
+    @Disabled("TODO: implementer når feltpolicyen er avklart")
+    @Test
+    public void permanent_skjulte_felt_forblir_skjult_etter_veilederovertakelse() {
+        // TODO: Sett et permanent skjult felt og gjennomfør veilederovertakelse.
+        // Forventning: feltet er fortsatt skjult i arbeidsgivers respons etter overtakelsen.
+    }
+
+    @Disabled("TODO: implementer når feltpolicyen er avklart")
+    @Test
+    public void autorisert_nav_rolle_beholder_innsyn() {
+        // TODO: Sett opp en autorisert Nav-rolle og en avtale med et felt rollen har innsyn i.
+        // Forventning: feltet er synlig i responsen for den autoriserte Nav-rollen.
+    }
+
 
     @Test
     public void hentBedriftKontonummer_skal_returnere_nytt_bedriftKontonummer() {
