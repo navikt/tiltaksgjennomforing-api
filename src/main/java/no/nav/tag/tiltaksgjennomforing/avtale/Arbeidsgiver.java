@@ -7,7 +7,6 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.altinntilgangsstyring.AltinnTilgangerDto;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
-import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.TilskuddPeriodeDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.enhet.Oppfølgingsstatus;
 import no.nav.tag.tiltaksgjennomforing.enhet.veilarb.VeilarbService;
@@ -31,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -190,20 +188,7 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
 
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtaleDTO) {
-        return avtaleDTO.toBuilder()
-            .annullertGrunn(null)
-            .innsatsgruppe(null)
-            .enhetGeografisk(null)
-            .enhetsnavnGeografisk(null)
-            .enhetOppfolging(null)
-            .enhetsnavnOppfolging(null)
-            .tilskuddPeriode(avtaleDTO.tilskuddPeriode().stream().map(
-                tp -> tp.toBuilder()
-                    .enhet(null)
-                    .enhetsnavn(null)
-                    .build()
-            ).collect(Collectors.toCollection(TreeSet::new)))
-            .build();
+        return avtaleDTO.maskerFor(rolle());
     }
 
     private boolean harTilgangPåTiltakIBedrift(BedriftNr bedriftNr, Tiltakstype tiltakstype) {
