@@ -120,13 +120,20 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
     }
 
     private Map<Avtale, Tilgang> tilgangTilAvtaler(List<Avtale> avtaler) {
-        // Arbeidsgiver henter alltid en eller flere avtaler på samme bedriftNr, derav anyMatch.
-        boolean harAdressesperretilgang = avtaler.stream()
-            .anyMatch(avtale -> adressesperreTilgang.contains(avtale.getBedriftNr()));
-        Set<Fnr> unikeFnrIAvtaler = avtaler.stream().map(Avtale::getDeltakerFnr).collect(Collectors.toSet());
-        // Slå opp PDL i bolk hvis man ikke har adressesperretilgang
-        Map<Fnr, Diskresjonskode> diskresjonskodeMap = !harAdressesperretilgang ? persondataService.hentDiskresjonskoder(
-            unikeFnrIAvtaler) : Collections.emptyMap();
+        Map<BedriftNr, Boolean> bedriftAdressesperretilgang = avtaler.stream()
+            .map(Avtale::getBedriftNr)
+            .distinct()
+            .map(bedriftNr -> Map.entry(bedriftNr, adressesperreTilgang.contains(bedriftNr)))
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        Set<Fnr> unikeFnrIAvtaler = avtaler.stream()
+            .map(Avtale::getDeltakerFnr)
+            .collect(Collectors.toSet());
+
+        // Slå opp PDL i bolk hvis man ikke har adressesperretilgang i en av bedriftene som slås opp på
+        Map<Fnr, Diskresjonskode> diskresjonskodeMap = bedriftAdressesperretilgang.values()
+            .stream()
+            .anyMatch(it -> it == false) ? persondataService.hentDiskresjonskoder(unikeFnrIAvtaler) : Collections.emptyMap();
 
         Map<Avtale, Tilgang> tilgangsmappe = avtaler.stream()
             .collect(Collectors.toMap(
@@ -135,7 +142,7 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
                         avtale.getDeltakerFnr(),
                         Diskresjonskode.UGRADERT
                     ).erKode6Eller7();
-                    if (!harAdressesperretilgang && deltakerHarAdressesperre) {
+                    if (!bedriftAdressesperretilgang.get(avtale.getBedriftNr()) && deltakerHarAdressesperre) {
                         return new Tilgang.Avvis(
                             Avslagskode.IKKE_TILGANG_TIL_DELTAKER,
                             "Deltaker har adressesperre og arbeidsgiver har ikke adressesperretilgang i bedrift"
@@ -232,7 +239,8 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
                 avtaler = Page.empty();
             }
         } else {
-            if (queryParametre.getBedriftNr() != null && altinnTilganger.tilganger().containsKey(queryParametre.getBedriftNr())) {
+            if (queryParametre.getBedriftNr() != null && altinnTilganger.tilganger()
+                .containsKey(queryParametre.getBedriftNr())) {
                 avtaler = avtaleRepository.findAllByBedriftNr(
                     Set.of(queryParametre.getBedriftNr()),
                     pageable
@@ -299,7 +307,7 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
                 e.getFeilkode() == Feilkode.ENHET_MANGLER) {
                 log.warn(
                     "Fant ikke innsatsbehov ved henting av oppfølgingstatus for avtale opprettet av arbeidsgiver " +
-                    "Med melding: {}. Fortsetter uten.",
+                        "Med melding: {}. Fortsetter uten.",
                     e.getMessage()
                 );
             } else {
