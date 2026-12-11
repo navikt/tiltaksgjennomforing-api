@@ -1227,9 +1227,9 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             throw new FeilkodeException(Feilkode.INNSATSGRUPPE_MANGLER);
         }
         // Kan ikke forkorte før en utbetalt/sendtkrav tilskuddsperiode
-        TreeSet<TilskuddPeriode> aktiveTilskuddsperioder = new TreeSet(tilskuddPeriode.stream()
+        TreeSet<TilskuddPeriode> aktiveTilskuddsperioder = tilskuddPeriode.stream()
             .filter(TilskuddPeriode::isAktiv)
-            .collect(Collectors.toSet()));
+            .collect(Collectors.toCollection(TreeSet::new));
         Optional<TilskuddPeriode> sisteUtbetalt = aktiveTilskuddsperioder.descendingSet()
             .stream()
             .filter(tilskuddPeriode -> (
