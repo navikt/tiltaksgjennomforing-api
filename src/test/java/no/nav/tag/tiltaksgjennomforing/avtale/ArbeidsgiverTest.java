@@ -39,8 +39,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SyntetiskFnr
@@ -175,7 +177,7 @@ public class ArbeidsgiverTest {
 
     @Test
     public void opprettAvtale__ingen_feilmelding_ved_diskresjonskode_og_ikke_adressesperre_tilgang() {
-        // PDL Adressepserre og navn
+        // PDL Adressesperre og navn
         PersondataService persondataService = mock(PersondataService.class);
         when(persondataService.hentDiskresjonskode(any(Fnr.class))).thenReturn(Diskresjonskode.STRENGT_FORTROLIG);
         when(persondataService.hentNavn(any())).thenReturn(new Navn("Donald", "", "Duck"));
@@ -219,7 +221,7 @@ public class ArbeidsgiverTest {
         avtale.setBedriftNr(TestData.etBedriftNr());
         when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
 
-        // PDL Adressepserre og navn mock
+        // PDL Adressesperre og navn mock
         PersondataService persondataService = mock(PersondataService.class);
         when(persondataService.hentDiskresjonskode(any(Fnr.class))).thenReturn(Diskresjonskode.STRENGT_FORTROLIG);
         when(persondataService.hentDiskresjonskoder(any())).thenReturn(Map.of(
@@ -245,7 +247,7 @@ public class ArbeidsgiverTest {
 
     @Test
     public void hentAvtale__ikke_feilmelding_med_adressesperre_tilgang() {
-        // PDL Adressepserre og navn mock
+        // PDL Adressesperre og navn mock
         PersondataService persondataService = mock(PersondataService.class);
         when(persondataService.hentDiskresjonskode(any(Fnr.class))).thenReturn(Diskresjonskode.STRENGT_FORTROLIG);
         // Repository mock
@@ -270,7 +272,7 @@ public class ArbeidsgiverTest {
     }
 
     @Test
-    public void hentAlleAvterMedMuligTilgang__får_ikke_adressesperre_avtaler() {
+    public void hentAlleAvtalerMedMuligTilgang__får_ikke_adressesperre_avtaler() {
         // Repository mock
         AvtaleRepository avtaleRepository = mock(AvtaleRepository.class);
         Avtale avtale = TestData.enAvtaleMedAltUtfylt();
@@ -278,7 +280,7 @@ public class ArbeidsgiverTest {
 
         when(avtaleRepository.findAllByBedriftNr(any(), any())).thenReturn(new PageImpl<>(List.of(avtale)));
 
-        // PDL Adressepserre og navn mock
+        // PDL Adressesperre og navn mock
         PersondataService persondataService = mock(PersondataService.class);
         when(persondataService.hentDiskresjonskoder(any())).thenReturn(Map.of(
             avtale.getDeltakerFnr(),
@@ -318,6 +320,41 @@ public class ArbeidsgiverTest {
         );
         assertThat(begrensetAvtales.getContent().size()).isEqualTo(0);
         assertThat(begrensetAvtales2.getContent().size()).isEqualTo(1);
+    }
+
+    @Test
+    void oversikten_sjekker_adressesperre_nar_retten_mangler_i_minst_en_virksomhet() {
+        Avtale avtaleMedRett = TestData.enAvtaleMedAltUtfylt();
+        Avtale avtaleUtenRett = TestData.enAvtaleMedAltUtfylt();
+        avtaleUtenRett.setBedriftNr(BedriftNr.av("999999998"));
+        avtaleUtenRett.setDeltakerFnr(new Fnr("00000000000"));
+
+        Map<BedriftNr, Collection<Tiltakstype>> tiltakstilganger = Map.of(
+            avtaleMedRett.getBedriftNr(), Set.of(avtaleMedRett.getTiltakstype()),
+            avtaleUtenRett.getBedriftNr(), Set.of(avtaleUtenRett.getTiltakstype())
+        );
+        when(avtaleRepository.findAllByBedriftNr(tiltakstilganger.keySet(), pageable))
+            .thenReturn(new PageImpl<>(List.of(avtaleMedRett, avtaleUtenRett)));
+
+        PersondataService persondataService = mock(PersondataService.class);
+        when(persondataService.hentDiskresjonskoder(any()))
+            .thenReturn(Map.of(avtaleUtenRett.getDeltakerFnr(), Diskresjonskode.UGRADERT));
+        Arbeidsgiver arbeidsgiver = new Arbeidsgiver(
+            TestData.etFodselsnummer(),
+            TestData.enAltinnTilgangerDto(tiltakstilganger),
+            List.of(avtaleMedRett.getBedriftNr()),
+            persondataService,
+            null,
+            null,
+            null
+        );
+
+        Page<BegrensetAvtale> oversikt = arbeidsgiver.hentBegrensedeAvtalerMedLesetilgang(
+            avtaleRepository, new AvtaleQueryParameter(), pageable
+        );
+
+        verify(persondataService).hentDiskresjonskoder(argThat(fnrSet -> fnrSet.contains(avtaleUtenRett.getDeltakerFnr())));
+        assertThat(oversikt.getContent()).hasSize(2);
     }
 
     @Test
