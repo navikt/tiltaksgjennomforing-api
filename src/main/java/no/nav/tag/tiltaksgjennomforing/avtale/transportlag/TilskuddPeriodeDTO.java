@@ -1,5 +1,6 @@
 package no.nav.tag.tiltaksgjennomforing.avtale.transportlag;
 
+import lombok.Builder;
 import lombok.NonNull;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avslagsårsak;
 import no.nav.tag.tiltaksgjennomforing.avtale.NavIdent;
@@ -15,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+@Builder(toBuilder = true)
 public record TilskuddPeriodeDTO(
     UUID id,
     Integer beløp,
