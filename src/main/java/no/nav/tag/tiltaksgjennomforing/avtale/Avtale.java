@@ -112,6 +112,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
@@ -1043,6 +1044,9 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
 
     void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter() {
         sjekkAtIkkeAvtaleErAnnullert();
+        if (tiltakstype.isInkluderingstilskudd()) {
+            return;
+        }
         var rettede = tilskuddPeriode.stream()
             .filter(TilskuddPeriode::isAktiv)
             .filter(t -> t.getStatus() == TilskuddPeriodeStatus.AVSLÅTT)
@@ -1441,9 +1445,6 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (endreInkluderingstilskudd.erTom()) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
         }
-        if (endreInkluderingstilskudd.overskriderMaksbelop(this)) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
-        }
         Boolean nyInkluderingstilskudd = FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD);
         if (endreInkluderingstilskudd.harMangler(nyInkluderingstilskudd)) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_BELOP_ELLER_TYPE);
@@ -1451,26 +1452,48 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (nyInkluderingstilskudd && Now.localDate().isAfter(getGjeldendeInnhold().getSluttDato())) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
         }
-        // Sjekk at det er like mange utgifter på forrige versjon som det er id'er i request. Hvis ikke er ikke frontend i sync
-        if (!endreInkluderingstilskudd.harAlleTidligereUtgifter(getGjeldendeInnhold().getInkluderingstilskuddsutgift())) {
+        List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = gjeldendeInnhold.getInkluderingstilskuddsutgift();
+        if (endreInkluderingstilskudd.harUkjenteUtgifter(gjeldendeUtgifter)) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
         }
-        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
 
-        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
+        List<Inkluderingstilskuddsutgift> nyeUtgifter = endreInkluderingstilskudd.getNyeUtgifter();
+        List<TilskuddPeriode> fjernedePerioder = endreInkluderingstilskudd.getFjernetUtgifter(gjeldendeUtgifter)
             .stream()
-            .filter(e -> e.id() == null)
-            .map(Inkluderingstilskuddsutgift::new)
+            .map(Inkluderingstilskuddsutgift::getTilskuddperiode)
+            .filter(Objects::nonNull)
             .toList();
 
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().addAll(nyeInkluderingstilskuddsutgifter);
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().forEach(i -> i.setAvtaleInnhold(getGjeldendeInnhold()));
+        if (fjernedePerioder.stream().anyMatch(ts -> !ts.getStatus().erUbehandletEllerGodkjentEllerAvslatt() || ts.erRefusjonGodkjent() || ts.erUtbetalt())) {
+            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT);
+        }
+
+        fjernedePerioder.forEach(ts -> {
+            tilskuddPeriode.remove(ts);
+            if (ts.getStatus().erGodkjent()) {
+                ts.annuller();
+            }
+            if (ts.getStatus().erUbehandlet()) {
+                ts.setStatus(TilskuddPeriodeStatus.ANNULLERT);
+            }
+            ts.setAktiv(false);
+            tilskuddPeriode.add(ts);
+        });
+
+        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
+        gjeldendeUtgifter = gjeldendeInnhold.getInkluderingstilskuddsutgift();
+        gjeldendeUtgifter.removeIf(utgift -> utgift.getTilskuddperiode() != null && fjernedePerioder.contains(utgift.getTilskuddperiode()));
+        gjeldendeUtgifter.addAll(nyeUtgifter);
+        gjeldendeUtgifter.forEach(i -> i.setAvtaleInnhold(getGjeldendeInnhold()));
+        tilskuddPeriode.addAll(beregningStrategi().genererTilskuddsperioder(
+            GenererTilskuddsperioder.fra(nyeUtgifter)
+        ));
+
+        if (gjeldendeInnhold.overskriderInkluderingstilskuddMaksbelop()) {
+            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
+        }
+
         getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-        List<TilskuddPeriode> nyeTilskuddsperioder = beregningStrategi().genererTilskuddsperioder(
-            GenererTilskuddsperioder.fra(nyeInkluderingstilskuddsutgifter)
-        );
-        tilskuddPeriode.addAll(nyeTilskuddsperioder);
-        reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter();
         utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
     }
 

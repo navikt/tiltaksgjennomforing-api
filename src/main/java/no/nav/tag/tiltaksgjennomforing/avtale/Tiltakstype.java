@@ -65,6 +65,9 @@ public enum Tiltakstype {
         return this == Tiltakstype.FIREARIG_LONNSTILSKUDD;
     }
 
+    public boolean isInkluderingstilskudd() {
+        return this == Tiltakstype.INKLUDERINGSTILSKUDD;
+    }
 
     public boolean skalBesluttes() {
         switch (this) {
