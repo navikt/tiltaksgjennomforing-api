@@ -135,6 +135,7 @@ public class AvtaleController {
                 );
         return avtaleversjoner.stream()
             .map(AvtaleInnholdDTO::new)
+            .map(ai -> ai.maskerFor(innloggetPart))
             .toList();
     }
 

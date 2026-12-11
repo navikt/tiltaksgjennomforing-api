@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import no.nav.tag.tiltaksgjennomforing.avtale.AvtaleInnhold;
 import no.nav.tag.tiltaksgjennomforing.avtale.AvtaleInnholdType;
+import no.nav.tag.tiltaksgjennomforing.avtale.Avtalerolle;
 import no.nav.tag.tiltaksgjennomforing.avtale.GodkjentPaVegneAvArbeidsgiverGrunn;
 import no.nav.tag.tiltaksgjennomforing.avtale.GodkjentPaVegneGrunn;
 import no.nav.tag.tiltaksgjennomforing.avtale.InkluderingstilskuddAvtaleInnholdStrategy;
@@ -194,5 +195,16 @@ public record AvtaleInnholdDTO(
     @JsonProperty
     public Integer inkluderingstilskuddSats() {
         return InkluderingstilskuddAvtaleInnholdStrategy.getInkluderingstilskuddSats(this.sluttDato);
+    }
+
+    public AvtaleInnholdDTO maskerFor(Avtalerolle innloggetPart) {
+        if (innloggetPart.kanSeNavTilknytning()) {
+            return this;
+        } else {
+            return this.toBuilder()
+                .enhetKostnadssted(null)
+                .enhetsnavnKostnadssted(null)
+                .build();
+        }
     }
 }

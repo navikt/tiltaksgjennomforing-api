@@ -55,6 +55,8 @@ public class Deltaker extends Avtalepart<Fnr> {
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtale) {
         if (avtale.tiltakstype().isMentor()) {
+            // For mentor-avtaler er lønnsutgifter knyttet opp mot mentorens lønn,
+            // som deltaker ikke burde ha innsyn i.
             return avtale.toBuilder()
                 .mentorFnr(null)
                 .gjeldendeInnhold(avtale.gjeldendeInnhold().toBuilder()

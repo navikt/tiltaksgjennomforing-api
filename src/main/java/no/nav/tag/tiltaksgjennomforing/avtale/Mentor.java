@@ -80,10 +80,7 @@ public class Mentor extends Avtalepart<Fnr> {
 
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtaleDTO) {
-        return avtaleDTO.toBuilder()
-            .annullertGrunn(null)
-            .deltakerFnr(null)
-            .build();
+        return avtaleDTO.maskerFor(rolle());
     }
 
     @Override

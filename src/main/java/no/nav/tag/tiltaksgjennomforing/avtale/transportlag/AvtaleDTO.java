@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtale;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtaleopphav;
+import no.nav.tag.tiltaksgjennomforing.avtale.Avtalerolle;
 import no.nav.tag.tiltaksgjennomforing.avtale.BedriftNr;
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
 import no.nav.tag.tiltaksgjennomforing.avtale.GodkjentPaVegneAvArbeidsgiverGrunn;
@@ -23,6 +24,8 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
+import static java.util.Optional.ofNullable;
 
 @Builder(toBuilder = true)
 public record AvtaleDTO(
@@ -218,5 +221,29 @@ public record AvtaleDTO(
     @JsonIgnore
     public FnrOgBedrift getFnrOgBedrift() {
         return fnrOgBedrift;
+    }
+
+    public AvtaleDTO maskerFor(Avtalerolle rolle) {
+        if (rolle.kanSeNavTilknytning()) {
+            return this;
+        } else {
+            return this.toBuilder()
+                .annullertGrunn(null)
+                .innsatsgruppe(null)
+                .enhetGeografisk(null)
+                .enhetsnavnGeografisk(null)
+                .enhetOppfolging(null)
+                .enhetsnavnOppfolging(null)
+                .tilskuddPeriode(this.tilskuddPeriode().stream()
+                    .map(tp -> tp.maskerFor(rolle))
+                    .collect(Collectors.toCollection(TreeSet::new))
+                )
+                .gjeldendeTilskuddsperiode(ofNullable(this.gjeldendeTilskuddsperiode())
+                    .map(it -> it.maskerFor(rolle)
+                    ).orElse(null)
+                )
+                .gjeldendeInnhold(this.gjeldendeInnhold().maskerFor(rolle))
+                .build();
+        }
     }
 }
