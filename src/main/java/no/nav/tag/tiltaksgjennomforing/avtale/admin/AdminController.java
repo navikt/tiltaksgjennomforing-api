@@ -267,14 +267,14 @@ public class AdminController {
         avtaleRepository.save(avtale);
     }
 
-    @PostMapping("/oppdater-tilskuddsperiode-belop-vtao")
+    @PostMapping("/oppdater-tilskuddsperiode-belop-vtao/{year}")
     @Transactional
-    public void oppdaterTilskuddsperiodeBelopVtao() {
+    public void oppdaterTilskuddsperiodeBelopVtao(@RequestParam Integer year) {
         Set<Integer> kjenteVtaoSatsAar = VTAO_SATS.getSatsePerioder().keySet().stream()
             .map(LocalDate::getYear)
             .collect(Collectors.toSet());
         List<TilskuddPeriode> perioderUtenBelop = tilskuddPeriodeRepository.ubehandledeVtaoTilskuddUtenBelopForAar(
-            kjenteVtaoSatsAar
+            List.of(year)
         );
 
         perioderUtenBelop.forEach(tp -> tp.setBeløp(BeregningStrategy.beløpForPeriode(
