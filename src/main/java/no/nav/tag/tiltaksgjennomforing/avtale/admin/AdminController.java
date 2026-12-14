@@ -269,7 +269,7 @@ public class AdminController {
 
     @PostMapping("/oppdater-tilskuddsperiode-belop-vtao/{year}")
     @Transactional
-    public void oppdaterTilskuddsperiodeBelopVtao(@RequestParam Integer year) {
+    public void oppdaterTilskuddsperiodeBelopVtao(@PathVariable Integer year) {
         Set<Integer> kjenteVtaoSatsAar = VTAO_SATS.getSatsePerioder().keySet().stream()
             .map(LocalDate::getYear)
             .collect(Collectors.toSet());
