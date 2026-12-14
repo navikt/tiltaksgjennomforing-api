@@ -14,9 +14,14 @@ import java.util.TreeMap;
 public class Sats {
     public static final Sats INKLUDERINGSTILSKUDD_SATS = new Sats(List.of(
         new SatsPeriodeData(
+            166_300,
+            LocalDate.of(2027, 1, 1),
+            null
+        ),
+        new SatsPeriodeData(
             160_400,
             LocalDate.of(2026, 1, 1),
-            null
+            LocalDate.of(2026, 12, 31)
         ),
         new SatsPeriodeData(
             154_800,
@@ -44,6 +49,11 @@ public class Sats {
      * og deployet.
      */
     public static final Sats VTAO_SATS = new Sats(List.of(
+        new SatsPeriodeData(
+            7_592,
+            LocalDate.of(2027, 1, 1),
+            LocalDate.of(2027, 12, 31)
+        ),
         new SatsPeriodeData(
             7_321,
             LocalDate.of(2026, 1, 1),
