@@ -270,7 +270,10 @@ public class AdminController {
     @PostMapping("/oppdater-tilskuddsperiode-belop-vtao")
     @Transactional
     public void oppdaterTilskuddsperiodeBelopVtao() {
-        Set<Integer> kjenteVtaoSatsAar = VTAO_SATS.getSatsePerioder().keySet().stream()
+        Set<Integer> kjenteVtaoSatsAar = VTAO_SATS.getSatsePerioder().entrySet().stream()
+            // Periodestarter uten sats må filtreres ut
+            .filter(it -> it.getValue() != null)
+            .map(Map.Entry::getKey)
             .map(LocalDate::getYear)
             .collect(Collectors.toSet());
         List<TilskuddPeriode> perioderUtenBelop = tilskuddPeriodeRepository.ubehandledeVtaoTilskuddUtenBelopForAar(
