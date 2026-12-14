@@ -21,7 +21,7 @@ Admin-grensesnittet krever JWT token fra Azure AD og er kun tilgjengelig for med
 
 Alle feature-toggles finner du i [Unleash](https://team-tiltak-unleash-web.iap.nav.cloud.nais.io/projects/default).
 
-Bruk [ModHeader](https://modheader.com/) for å sette feature-toggle header lokalt (eller i labs).
+Bruk feks [Simple Modify Headers](https://chromewebstore.google.com/detail/simple-modify-headers/gjgiipmpldkpbdfjkgofildhapegmmic?pli=1) for å sette feature-toggle header lokalt (eller i labs).
 
 #### Skru på alle toggles
 
@@ -31,7 +31,7 @@ Bruk [ModHeader](https://modheader.com/) for å sette feature-toggle header loka
 
 Eksempel, skru på alle utenom arbeidstreningReadonly og vtaoTiltakToggle som er skrudd av:
 
-`featues = enabled,!arbeidstreningReadonly,!vtaoTiltakToggle`
+`features = enabled,!arbeidstreningReadonly,!vtaoTiltakToggle`
 
 #### Skru av alle toggles
 
@@ -41,4 +41,4 @@ Eksempel, skru på alle utenom arbeidstreningReadonly og vtaoTiltakToggle som er
 
 Eksempel, skru av alle utenom arbeidstreningReadonly og vtaoTiltakToggle som er skrudd på:
 
-`featues = disabled,!arbeidstreningReadonly,!vtaoTiltakToggle`
+`features = disabled,!arbeidstreningReadonly,!vtaoTiltakToggle`
