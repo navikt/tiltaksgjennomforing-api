@@ -12,8 +12,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
+import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import static no.nav.tag.tiltaksgjennomforing.autorisasjon.Avslagskode.IKKE_TILGANG_TIL_DELTAKER;
 
@@ -72,7 +74,18 @@ public class Deltaker extends Avtalepart<Fnr> {
                     .mentorValgtLonnstypeBelop(null)
                     .otpSats(null)
                     .otpBelop(null)
+                    .sumLonnsutgifter(null)
+                    .sumLonnstilskudd(null)
                     .build())
+                .gjeldendeTilskuddsperiode(
+                    Optional.ofNullable(avtale.gjeldendeTilskuddsperiode())
+                        .map(it -> it.toBuilder().beløp(null).build())
+                        .orElse(null)
+                )
+                .tilskuddPeriode(avtale.tilskuddPeriode().stream()
+                    .map(it -> it.toBuilder().beløp(null).build())
+                    .collect(Collectors.toCollection(TreeSet::new))
+                )
                 .build();
         }
         return avtale;
@@ -95,6 +108,8 @@ public class Deltaker extends Avtalepart<Fnr> {
                 .mentorValgtLonnstypeBelop(null)
                 .otpSats(null)
                 .otpBelop(null)
+                .sumLonnsutgifter(null)
+                .sumLonnstilskudd(null)
                 .build();
         }
         return avtaleinnholdDTO;
