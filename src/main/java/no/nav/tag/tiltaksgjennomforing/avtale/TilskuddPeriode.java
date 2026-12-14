@@ -281,6 +281,10 @@ public class TilskuddPeriode implements Comparable<TilskuddPeriode> {
         return builder.toComparison();
     }
 
+    public boolean erUtbetalingFailet() {
+        return refusjonStatus == RefusjonStatus.UTBETALING_FEILET;
+    }
+
     public boolean erUtbetalt() {
         return refusjonStatus == RefusjonStatus.UTBETALT || refusjonStatus == RefusjonStatus.KORRIGERT;
     }

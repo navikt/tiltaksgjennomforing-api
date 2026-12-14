@@ -1464,7 +1464,10 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             .filter(Objects::nonNull)
             .toList();
 
-        if (fjernedePerioder.stream().anyMatch(ts -> !ts.getStatus().erUbehandletEllerGodkjentEllerAvslatt() || ts.erRefusjonGodkjent() || ts.erUtbetalt())) {
+        boolean kanAllePerioderSlettes = fjernedePerioder.stream()
+            .allMatch(ts -> ts.getStatus().erUbehandletEllerGodkjentEllerAvslatt() && !ts.erRefusjonGodkjent() && !ts.erUtbetalt() && !ts.erUtbetalingFailet());
+
+        if (!kanAllePerioderSlettes) {
             throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT);
         }
 

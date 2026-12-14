@@ -253,7 +253,7 @@ public class InkluderingstilskuddTest {
     @ParameterizedTest
     @EnumSource(
         value = RefusjonStatus.class,
-        names = {"SENDT_KRAV", "GODKJENT_MINUSBELØP", "GODKJENT_NULLBELØP", "UTBETALT", "KORRIGERT"}
+        names = {"SENDT_KRAV", "GODKJENT_MINUSBELØP", "GODKJENT_NULLBELØP", "UTBETALT", "KORRIGERT", "UTBETALING_FEILET"}
     )
     public void endreInkluderingstilskudd_kaster_feil_uten_ny_versjon_naar_tilskuddsperiode_har_godkjent_eller_utbetalt_refusjon(
         RefusjonStatus refusjonStatus
@@ -262,7 +262,8 @@ public class InkluderingstilskuddTest {
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
         int versjonFør = forrigeVersjon.getVersjon();
         List<Inkluderingstilskuddsutgift> utgifter = forrigeVersjon.getInkluderingstilskuddsutgift();
-        TilskuddPeriode periode = utgifter.getFirst().getTilskuddperiode();
+        Inkluderingstilskuddsutgift utgiftSomFjernes = utgifter.getFirst();
+        TilskuddPeriode periode = utgiftSomFjernes.getTilskuddperiode();
         periode.setStatus(TilskuddPeriodeStatus.GODKJENT);
         periode.setRefusjonStatus(refusjonStatus);
 
@@ -278,6 +279,7 @@ public class InkluderingstilskuddTest {
 
         assertThat(avtale.getGjeldendeInnhold()).isSameAs(forrigeVersjon);
         assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(versjonFør);
+        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()).contains(utgiftSomFjernes);
         assertThat(periode.getStatus()).isEqualTo(TilskuddPeriodeStatus.GODKJENT);
     }
 
