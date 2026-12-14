@@ -73,7 +73,7 @@ class TilskuddPeriodeTest {
         assertThat(tilskuddPeriode.erUtbetalt()).isTrue();
     }
 
-    static final Integer AAR_UTEN_VEDTATT_BUDSJETT = 2027;
+    static final Integer AAR_UTEN_VEDTATT_BUDSJETT = 2028;
     static final Integer AAR_MED_VEDTATT_BUDSJETT = AAR_UTEN_VEDTATT_BUDSJETT - 1;
 
     @Test

@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @EqualsAndHashCode
 public class TilskuddPeriode implements Comparable<TilskuddPeriode> {
-    private static final LocalDate JAN_2027 = LocalDate.of(2027, 1, 1);
+    private static final LocalDate JAN_2028 = LocalDate.of(2028, 1, 1);
 
     @Id
     private UUID id = UUID.randomUUID();
@@ -193,10 +193,10 @@ public class TilskuddPeriode implements Comparable<TilskuddPeriode> {
 
     private LocalDate kanBesluttesTidligstInnenforAarUtenVedtattBudsjett() {
         var startDatoMinus3Mnd = startDato.minusMonths(3);
-        return startDatoMinus3Mnd.isBefore(TilskuddPeriode.JAN_2027) ? TilskuddPeriode.JAN_2027 : startDatoMinus3Mnd;
+        return startDatoMinus3Mnd.isBefore(TilskuddPeriode.JAN_2028) ? TilskuddPeriode.JAN_2028 : startDatoMinus3Mnd;
     }
     private boolean harIkkeBudsjettForPerioden() {
-        return startDato.isAfter(JAN_2027.minusDays(1));
+        return startDato.isAfter(JAN_2028.minusDays(1));
     }
 
     @JsonProperty
