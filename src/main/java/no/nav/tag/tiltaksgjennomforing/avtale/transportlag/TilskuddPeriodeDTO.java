@@ -104,10 +104,7 @@ public record TilskuddPeriodeDTO(
             .toComparison();
     }
 
-    public TilskuddPeriodeDTO maskerFor(Avtalerolle rolle) {
-        if (rolle.kanSeNavTilknytning()) {
-            return this;
-        }
+    public TilskuddPeriodeDTO utenNavTilknytning() {
         return this.toBuilder()
             .enhet(null)
             .enhetsnavn(null)

@@ -7,6 +7,7 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.abac.TilgangskontrollService;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2OppfølgingResponse;
 import no.nav.tag.tiltaksgjennomforing.enhet.Oppfølgingsstatus;
@@ -145,6 +146,11 @@ public class Beslutter extends Avtalepart<NavIdent> implements InternBruker {
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtaleDTO) {
         return avtaleDTO;
+    }
+
+    @Override
+    public AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO) {
+        return avtaleinnholdDTO;
     }
 
     @Override

@@ -197,14 +197,10 @@ public record AvtaleInnholdDTO(
         return InkluderingstilskuddAvtaleInnholdStrategy.getInkluderingstilskuddSats(this.sluttDato);
     }
 
-    public AvtaleInnholdDTO maskerFor(Avtalerolle innloggetPart) {
-        if (innloggetPart.kanSeNavTilknytning()) {
-            return this;
-        } else {
-            return this.toBuilder()
-                .enhetKostnadssted(null)
-                .enhetsnavnKostnadssted(null)
-                .build();
-        }
+    public AvtaleInnholdDTO utenNavTilknytning() {
+        return this.toBuilder()
+            .enhetKostnadssted(null)
+            .enhetsnavnKostnadssted(null)
+            .build();
     }
 }
