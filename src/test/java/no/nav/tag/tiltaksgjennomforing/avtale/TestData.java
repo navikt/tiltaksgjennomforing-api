@@ -1125,7 +1125,7 @@ public class TestData {
         LocalDate startdato,
         LocalDate sluttdato
     ) {
-        return new InkluderingstilskuddsutgiftDTO(null, null, beløp, null, type, startdato, sluttdato);
+        return new InkluderingstilskuddsutgiftDTO(null, "Test", beløp, "Test", type, startdato, sluttdato);
     }
 
     public static Inkluderingstilskuddsutgift enInkluderingstilskuddsutgift(Integer beløp, InkluderingstilskuddsutgiftType type) {

@@ -25,7 +25,15 @@ public class EndreInkluderingstilskuddDTO {
 
     public boolean harMangler(boolean toggle) {
         if (toggle) {
-            return inkluderingstilskuddsutgift.stream().anyMatch(i -> Utils.erNoenTomme(i.beløp(), i.type(), i.startdato(), i.sluttdato()));
+            return inkluderingstilskuddsutgift.stream()
+                .anyMatch(i -> Utils.erNoenTomme(
+                    i.navn(),
+                    i.beskrivelse(),
+                    i.beløp(),
+                    i.type(),
+                    i.startdato(),
+                    i.sluttdato()
+                ));
         }
         return inkluderingstilskuddsutgift.stream().anyMatch(i -> Utils.erNoenTomme(i.beløp(), i.type()));
     }
