@@ -7,17 +7,6 @@ public enum Avtalerolle {
         return this == VEILEDER || this == BESLUTTER;
     }
 
-    /**
-     * Kan denne avtaleparten få utlevert detaljer om Nav-tilhørigheten til deltaker?
-     * For eksempel deltakerens innsatsgruppe eller nav-enhet.
-     */
-    public boolean kanSeNavTilknytning() {
-        return switch (this) {
-            case DELTAKER, VEILEDER, BESLUTTER -> true;
-            case MENTOR, ARBEIDSGIVER -> false;
-        };
-    }
-
     public boolean erBeslutter() {
         return this == BESLUTTER;
     }

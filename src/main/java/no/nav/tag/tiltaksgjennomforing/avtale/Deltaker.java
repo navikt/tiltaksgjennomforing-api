@@ -5,6 +5,7 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetDeltaker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.exceptions.RolleHarIkkeTilgangException;
 import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 import org.springframework.data.domain.Page;
@@ -75,6 +76,28 @@ public class Deltaker extends Avtalepart<Fnr> {
                 .build();
         }
         return avtale;
+    }
+
+    @Override
+    public AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO) {
+        if (tiltakstype.isMentor()) {
+            // For mentor-avtaler er lønnsutgifter knyttet opp mot mentorens lønn,
+            // som deltaker ikke burde ha innsyn i.
+            return avtaleinnholdDTO.toBuilder()
+                .arbeidsgiveravgift(null)
+                .arbeidsgiveravgiftBelop(null)
+                .feriepengesats(null)
+                .feriepengerBelop(null)
+                .lonnstilskuddProsent(null)
+                .manedslonn(null)
+                .mentorTimelonn(null)
+                .mentorValgtLonnstype(null)
+                .mentorValgtLonnstypeBelop(null)
+                .otpSats(null)
+                .otpBelop(null)
+                .build();
+        }
+        return avtaleinnholdDTO;
     }
 
     @Override

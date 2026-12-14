@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Builder;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtale;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtaleopphav;
-import no.nav.tag.tiltaksgjennomforing.avtale.Avtalerolle;
 import no.nav.tag.tiltaksgjennomforing.avtale.BedriftNr;
 import no.nav.tag.tiltaksgjennomforing.avtale.Fnr;
 import no.nav.tag.tiltaksgjennomforing.avtale.GodkjentPaVegneAvArbeidsgiverGrunn;
@@ -223,27 +222,23 @@ public record AvtaleDTO(
         return fnrOgBedrift;
     }
 
-    public AvtaleDTO maskerFor(Avtalerolle rolle) {
-        if (rolle.kanSeNavTilknytning()) {
-            return this;
-        } else {
-            return this.toBuilder()
-                .annullertGrunn(null)
-                .innsatsgruppe(null)
-                .enhetGeografisk(null)
-                .enhetsnavnGeografisk(null)
-                .enhetOppfolging(null)
-                .enhetsnavnOppfolging(null)
-                .tilskuddPeriode(this.tilskuddPeriode().stream()
-                    .map(tp -> tp.maskerFor(rolle))
-                    .collect(Collectors.toCollection(TreeSet::new))
-                )
-                .gjeldendeTilskuddsperiode(ofNullable(this.gjeldendeTilskuddsperiode())
-                    .map(it -> it.maskerFor(rolle)
-                    ).orElse(null)
-                )
-                .gjeldendeInnhold(this.gjeldendeInnhold().maskerFor(rolle))
-                .build();
-        }
+    public AvtaleDTO utenNavTilknytningOgAnnullertgrunn() {
+        return this.toBuilder()
+            .annullertGrunn(null)
+            .innsatsgruppe(null)
+            .enhetGeografisk(null)
+            .enhetsnavnGeografisk(null)
+            .enhetOppfolging(null)
+            .enhetsnavnOppfolging(null)
+            .tilskuddPeriode(this.tilskuddPeriode().stream()
+                .map(TilskuddPeriodeDTO::utenNavTilknytning)
+                .collect(Collectors.toCollection(TreeSet::new))
+            )
+            .gjeldendeTilskuddsperiode(ofNullable(this.gjeldendeTilskuddsperiode())
+                .map(TilskuddPeriodeDTO::utenNavTilknytning
+                ).orElse(null)
+            )
+            .gjeldendeInnhold(this.gjeldendeInnhold().utenNavTilknytning())
+            .build();
     }
 }

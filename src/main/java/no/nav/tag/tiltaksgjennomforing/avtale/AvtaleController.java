@@ -123,19 +123,21 @@ public class AvtaleController {
 
     @GetMapping("/{avtaleId}/versjoner")
     public List<AvtaleInnholdDTO> hentVersjoner(
-            @PathVariable("avtaleId") UUID id,
-            @CookieValue("innlogget-part") Avtalerolle innloggetPart
+        @PathVariable("avtaleId") UUID id,
+        @CookieValue("innlogget-part") Avtalerolle innloggetPart
     ) {
-        List<AvtaleInnhold> avtaleversjoner = innloggingService
-                .hentAvtalepart(innloggetPart)
-                .hentAvtaleVersjoner(
-                        avtaleRepository,
-                        avtaleInnholdRepository,
-                        id
-                );
+        var avtalepart = innloggingService.hentAvtalepart(innloggetPart);
+
+        List<AvtaleInnhold> avtaleversjoner = avtalepart.hentAvtaleversjoner(avtaleRepository, id);
+
+        Tiltakstype tiltakstype = avtaleversjoner.stream()
+            .findFirst()
+            .map(avtaleInnhold -> avtaleInnhold.getAvtale().getTiltakstype())
+            .orElse(null);
+
         return avtaleversjoner.stream()
             .map(AvtaleInnholdDTO::new)
-            .map(ai -> ai.maskerFor(innloggetPart))
+            .map(it -> avtalepart.maskerFelterForAvtalepart(tiltakstype, it))
             .toList();
     }
 

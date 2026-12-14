@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
@@ -49,6 +50,8 @@ public abstract class Avtalepart<T extends Identifikator> {
     }
 
     public abstract AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtaleDTO);
+
+    public abstract AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO);
 
     abstract Tilgang harTilgangTilAvtale(Avtale avtale);
 
@@ -104,11 +107,11 @@ public abstract class Avtalepart<T extends Identifikator> {
         return maskerFelterForAvtalepart(new AvtaleDTO(avtale));
     }
 
-    public List<AvtaleInnhold> hentAvtaleVersjoner(AvtaleRepository avtaleRepository, AvtaleInnholdRepository avtaleInnholdRepository, UUID avtaleId) {
+    public List<AvtaleInnhold> hentAvtaleversjoner(AvtaleRepository avtaleRepository, UUID avtaleId) {
         Avtale avtale = avtaleRepository.findById(avtaleId)
                 .orElseThrow(RessursFinnesIkkeException::new);
         sjekkTilgang(avtale);
-        return avtaleInnholdRepository.findAllByAvtale(avtale);
+        return avtale.getAvtaleversjoner();
     }
 
     abstract void godkjennForAvtalepart(Avtale avtale);
