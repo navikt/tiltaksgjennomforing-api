@@ -1,9 +1,7 @@
 name: Merk Dependabot-PR
 
-# pull_request_target fordi Dependabot-utløste pull_request-kjøringer får skrivebeskyttet token.
-# Workflowen sjekker aldri ut eller kjører kode fra PR-en.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}
