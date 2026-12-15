@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static no.nav.tag.tiltaksgjennomforing.AssertFeilkode.assertFeilkode;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -62,16 +63,39 @@ public class InkluderingstilskuddTest {
     }
 
     @Test
-    public void endreInkluderingstilskudd_verifisere_endring_etter_godkjenning() {
-        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
-        avtale.godkjennForArbeidsgiver(TestData.enArbeidsgiver().getIdentifikator());
-        avtale.godkjennForVeilederOgDeltaker(TestData.enNavIdent(), TestData.enGodkjentPaVegneGrunn());
-        // Testen lagrer ikke til database, så id må settes manuelt på eksisterende utgifter
-        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().forEach(utgift -> utgift.setId(UUID.randomUUID()));
-        List<InkluderingstilskuddsutgiftDTO> eksisterendeUtgifter = InkluderingstilskuddsutgiftDTO.map(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift());
+    public void endreInkluderingstilskudd_kaster_feil_naar_ny_inkluderingstilskudd_er_paa() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        List<InkluderingstilskuddsutgiftDTO> eksisterendeUtgifter = InkluderingstilskuddsutgiftDTO.map(
+            avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()
+        );
+        EndreInkluderingstilskuddDTO endreDto = TestData.endringMedNyeInkluderingstilskudd(eksisterendeUtgifter);
 
-        EndreInkluderingstilskuddDTO endreInkluderingstilskudd = TestData.endringMedNyeInkluderingstilskudd(eksisterendeUtgifter);
-        avtale.endreInkluderingstilskudd(endreInkluderingstilskudd, TestData.enNavIdent());
+        assertThatThrownBy(() -> avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent()))
+            .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    public void endreInkluderingstilskudd_fungerer_naar_ny_inkluderingstilskudd_er_av() {
+        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(false);
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        List<InkluderingstilskuddsutgiftDTO> eksisterendeUtgifter = InkluderingstilskuddsutgiftDTO.map(
+            avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()
+        );
+        EndreInkluderingstilskuddDTO endreDto = TestData.endringMedNyeInkluderingstilskudd(eksisterendeUtgifter);
+
+        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
+
+        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()).hasSize(4);
+    }
+
+    @Test
+    public void leggeTilInkluderingstilskudd_verifisere_endring_etter_godkjenning() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        Inkluderingstilskuddsutgift nyUtgift = new Inkluderingstilskuddsutgift(
+            TestData.enInkluderingstilskuddsutgiftDto(13337, InkluderingstilskuddsutgiftType.PROGRAMVARE)
+        );
+
+        avtale.leggeTilInkluderingstilskudd(List.of(nyUtgift), TestData.enNavIdent());
 
         assertThat(avtale.getTilskuddPeriode())
             .extracting(TilskuddPeriode::getLøpenummer)
@@ -85,62 +109,14 @@ public class InkluderingstilskuddTest {
     }
 
     @Test
-    public void endreInkluderingstilskudd_avvises_for_avtale_godkjent_før_ny_inkluderingstilskudd() {
-        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(false);
-        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
-        avtale.godkjennForArbeidsgiver(TestData.enArbeidsgiver().getIdentifikator());
-        avtale.godkjennForVeilederOgDeltaker(TestData.enNavIdent(), TestData.enGodkjentPaVegneGrunn());
-        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().forEach(utgift -> utgift.setId(UUID.randomUUID()));
-        List<InkluderingstilskuddsutgiftDTO> eksisterendeUtgifter = InkluderingstilskuddsutgiftDTO.map(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift());
-
-        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(true);
-        EndreInkluderingstilskuddDTO endreInkluderingstilskudd = TestData.endringMedNyeInkluderingstilskudd(eksisterendeUtgifter);
-
-        assertFeilkode(
-            Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_MANGLER_DATA,
-            () -> avtale.endreInkluderingstilskudd(endreInkluderingstilskudd, TestData.enNavIdent())
-        );
-    }
-
-    @Test
-    public void endreInkluderingstilskudd_fjerner_ikke_utgift_uten_tilskuddsperiode() {
+    public void leggeTilInkluderingstilskudd_nye_utgifter_faar_tilskuddsperioder() {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
-        List<Inkluderingstilskuddsutgift> utgifter = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
-        Inkluderingstilskuddsutgift utgiftUtenPeriode = utgifter.getFirst();
-        utgiftUtenPeriode.setTilskuddperiode(null);
-
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.setInkluderingstilskuddsutgift(
-            InkluderingstilskuddsutgiftDTO.map(utgifter.subList(1, utgifter.size()))
-        );
-
-        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
-
-        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
-            .hasSize(3)
-            .anySatisfy(utgift -> {
-                assertThat(utgift.getType()).isEqualTo(utgiftUtenPeriode.getType());
-                assertThat(utgift.getBeløp()).isEqualTo(utgiftUtenPeriode.getBeløp());
-                assertThat(utgift.getTilskuddperiode()).isNull();
-            });
-    }
-
-    @Test
-    public void endreInkluderingstilskudd_nye_utgifter_faar_tilskuddsperioder() {
-        Avtale avtale = godkjentInkluderingstilskuddAvtale();
-        List<InkluderingstilskuddsutgiftDTO> eksisterendeUtgifter = InkluderingstilskuddsutgiftDTO.map(
-            avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()
-        );
         InkluderingstilskuddsutgiftDTO nyUtgiftDto = TestData.enInkluderingstilskuddsutgiftDto(
             4200,
             InkluderingstilskuddsutgiftType.TILRETTELEGGINGSBEHOV
         );
 
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.getInkluderingstilskuddsutgift().addAll(eksisterendeUtgifter);
-        endreDto.getInkluderingstilskuddsutgift().add(nyUtgiftDto);
-
-        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
+        avtale.leggeTilInkluderingstilskudd(List.of(new Inkluderingstilskuddsutgift(nyUtgiftDto)), TestData.enNavIdent());
 
         assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
             .hasSize(4)
@@ -161,20 +137,32 @@ public class InkluderingstilskuddTest {
     }
 
     @Test
-    public void endreInkluderingstilskudd_fjerning_av_utgift_med_godkjent_tilskuddsperiode_annullerer_periode_og_beholder_i_forrige_versjon() {
+    public void sletteInkluderingstilskudd_kaster_feil_for_utgift_uten_tilskuddsperiode() {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
-        List<Inkluderingstilskuddsutgift> utgifter = forrigeVersjon.getInkluderingstilskuddsutgift();
-        Inkluderingstilskuddsutgift utgiftSomFjernes = utgifter.getFirst();
+        Inkluderingstilskuddsutgift utgiftUtenPeriode = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
+        utgiftUtenPeriode.setTilskuddperiode(null);
+
+        assertFeilkode(
+            Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT,
+            () -> avtale.sletteInkluderingstilskudd(List.of(utgiftUtenPeriode), TestData.enNavIdent())
+        );
+
+        assertThat(avtale.getGjeldendeInnhold()).isSameAs(forrigeVersjon);
+        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
+            .hasSize(3)
+            .contains(utgiftUtenPeriode);
+    }
+
+    @Test
+    public void sletteInkluderingstilskudd_utgift_med_godkjent_tilskuddsperiode_annullerer_periode_og_beholder_i_forrige_versjon() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
+        Inkluderingstilskuddsutgift utgiftSomFjernes = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
         TilskuddPeriode godkjentPeriode = utgiftSomFjernes.getTilskuddperiode();
         godkjentPeriode.setStatus(TilskuddPeriodeStatus.GODKJENT);
 
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.setInkluderingstilskuddsutgift(
-            InkluderingstilskuddsutgiftDTO.map(utgifter.subList(1, utgifter.size()))
-        );
-
-        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
+        avtale.sletteInkluderingstilskudd(List.of(utgiftSomFjernes), TestData.enNavIdent());
 
         assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(forrigeVersjon.getVersjon() + 1);
         assertThat(forrigeVersjon.getInkluderingstilskuddsutgift())
@@ -190,20 +178,14 @@ public class InkluderingstilskuddTest {
     }
 
     @Test
-    public void endreInkluderingstilskudd_fjerning_av_utgift_med_ubehandlet_tilskuddsperiode_annullerer_periode_og_beholder_i_forrige_versjon() {
+    public void sletteInkluderingstilskudd_utgift_med_ubehandlet_tilskuddsperiode_sletter_periode_og_beholder_i_forrige_versjon() {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
-        List<Inkluderingstilskuddsutgift> utgifter = forrigeVersjon.getInkluderingstilskuddsutgift();
-        Inkluderingstilskuddsutgift utgiftSomFjernes = utgifter.getFirst();
+        Inkluderingstilskuddsutgift utgiftSomFjernes = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
         TilskuddPeriode ubehandletPeriode = utgiftSomFjernes.getTilskuddperiode();
         assertThat(ubehandletPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.UBEHANDLET);
 
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.setInkluderingstilskuddsutgift(
-            InkluderingstilskuddsutgiftDTO.map(utgifter.subList(1, utgifter.size()))
-        );
-
-        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
+        avtale.sletteInkluderingstilskudd(List.of(utgiftSomFjernes), TestData.enNavIdent());
 
         assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(forrigeVersjon.getVersjon() + 1);
         assertThat(forrigeVersjon.getInkluderingstilskuddsutgift())
@@ -215,25 +197,20 @@ public class InkluderingstilskuddTest {
         assertThat(avtale.getTilskuddPeriode())
             .hasSize(3)
             .contains(ubehandletPeriode);
-        assertThat(ubehandletPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.ANNULLERT);
+        assertThat(ubehandletPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.SLETTET);
+        assertThat(ubehandletPeriode.isAktiv()).isFalse();
         assertThat(avtale.getGjeldendeTilskuddsperiode()).isNotEqualTo(ubehandletPeriode);
     }
 
     @Test
-    public void endreInkluderingstilskudd_fjerner_utgift_med_avslaatt_tilskuddsperiode_i_ny_versjon() {
+    public void sletteInkluderingstilskudd_utgift_med_avslaatt_tilskuddsperiode_deaktiverer_periode_og_fjerner_utgift_i_ny_versjon() {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
-        List<Inkluderingstilskuddsutgift> utgifter = forrigeVersjon.getInkluderingstilskuddsutgift();
-        Inkluderingstilskuddsutgift avslattUtgift = utgifter.getFirst();
+        Inkluderingstilskuddsutgift avslattUtgift = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
         TilskuddPeriode avslattPeriode = avslattUtgift.getTilskuddperiode();
         avslattPeriode.setStatus(TilskuddPeriodeStatus.AVSLÅTT);
 
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.setInkluderingstilskuddsutgift(
-            InkluderingstilskuddsutgiftDTO.map(utgifter)
-        );
-
-        avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent());
+        avtale.sletteInkluderingstilskudd(List.of(avslattUtgift), TestData.enNavIdent());
 
         assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(forrigeVersjon.getVersjon() + 1);
         assertThat(forrigeVersjon.getInkluderingstilskuddsutgift())
@@ -250,31 +227,49 @@ public class InkluderingstilskuddTest {
         assertThat(avtale.getGjeldendeTilskuddsperiode()).isNotEqualTo(avslattPeriode);
     }
 
+    @Test
+    public void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter_oppretter_ny_ubehandlet_periode_for_avslaatt_utgift() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        Inkluderingstilskuddsutgift avslattUtgift = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().getFirst();
+        TilskuddPeriode avslattPeriode = avslattUtgift.getTilskuddperiode();
+        avslattPeriode.setStatus(TilskuddPeriodeStatus.AVSLÅTT);
+
+        avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter();
+
+        assertThat(avslattPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.AVSLÅTT);
+        assertThat(avslattPeriode.isAktiv()).isFalse();
+        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
+            .hasSize(3)
+            .noneMatch(utgift -> utgift.getTilskuddperiode() == avslattPeriode)
+            .anySatisfy(utgift -> {
+                assertThat(utgift.getType()).isEqualTo(avslattUtgift.getType());
+                assertThat(utgift.getBeløp()).isEqualTo(avslattUtgift.getBeløp());
+                assertThat(utgift.getTilskuddperiode().getStatus()).isEqualTo(TilskuddPeriodeStatus.UBEHANDLET);
+                assertThat(utgift.getTilskuddperiode().isAktiv()).isTrue();
+                assertThat(utgift.getTilskuddperiode().getStartDato()).isEqualTo(avslattPeriode.getStartDato());
+                assertThat(utgift.getTilskuddperiode().getSluttDato()).isEqualTo(avslattPeriode.getSluttDato());
+            });
+    }
+
     @ParameterizedTest
     @EnumSource(
         value = RefusjonStatus.class,
         names = {"SENDT_KRAV", "GODKJENT_MINUSBELØP", "GODKJENT_NULLBELØP", "UTBETALT", "KORRIGERT", "UTBETALING_FEILET"}
     )
-    public void endreInkluderingstilskudd_kaster_feil_uten_ny_versjon_naar_tilskuddsperiode_har_godkjent_eller_utbetalt_refusjon(
+    public void sletteInkluderingstilskudd_kaster_feil_uten_ny_versjon_naar_tilskuddsperiode_har_godkjent_eller_utbetalt_refusjon(
         RefusjonStatus refusjonStatus
     ) {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
         int versjonFør = forrigeVersjon.getVersjon();
-        List<Inkluderingstilskuddsutgift> utgifter = forrigeVersjon.getInkluderingstilskuddsutgift();
-        Inkluderingstilskuddsutgift utgiftSomFjernes = utgifter.getFirst();
+        Inkluderingstilskuddsutgift utgiftSomFjernes = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
         TilskuddPeriode periode = utgiftSomFjernes.getTilskuddperiode();
         periode.setStatus(TilskuddPeriodeStatus.GODKJENT);
         periode.setRefusjonStatus(refusjonStatus);
 
-        EndreInkluderingstilskuddDTO endreDto = new EndreInkluderingstilskuddDTO();
-        endreDto.setInkluderingstilskuddsutgift(
-            InkluderingstilskuddsutgiftDTO.map(utgifter.subList(1, utgifter.size()))
-        );
-
         assertFeilkode(
             Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT,
-            () -> avtale.endreInkluderingstilskudd(endreDto, TestData.enNavIdent())
+            () -> avtale.sletteInkluderingstilskudd(List.of(utgiftSomFjernes), TestData.enNavIdent())
         );
 
         assertThat(avtale.getGjeldendeInnhold()).isSameAs(forrigeVersjon);

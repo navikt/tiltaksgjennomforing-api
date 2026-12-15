@@ -17,6 +17,7 @@ import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.Inkluderingstilskudds
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Data
@@ -56,6 +57,9 @@ public class Inkluderingstilskuddsutgift {
         beskrivelse = utgift.beskrivelse;
         type = utgift.type;
         tilskuddperiode = utgift.tilskuddperiode;
+        genererTilskuddsperiodeData = Optional.ofNullable(utgift.tilskuddperiode).map(tp ->
+            new GenererTilskuddsperiodeData(tp.getStartDato(), tp.getSluttDato())
+        ).orElse(null);
     }
 
     public Inkluderingstilskuddsutgift(InkluderingstilskuddsutgiftDTO dto) {
@@ -64,10 +68,7 @@ public class Inkluderingstilskuddsutgift {
         beløp = dto.beløp();
         beskrivelse = dto.beskrivelse();
         type = dto.type();
-        genererTilskuddsperiodeData = new GenererTilskuddsperiodeData(
-            dto.startdato(),
-            dto.sluttdato()
-        );
+        genererTilskuddsperiodeData = new GenererTilskuddsperiodeData(dto.startdato(), dto.sluttdato());
     }
 
     public static List<Inkluderingstilskuddsutgift> map(List<InkluderingstilskuddsutgiftDTO> dto) {

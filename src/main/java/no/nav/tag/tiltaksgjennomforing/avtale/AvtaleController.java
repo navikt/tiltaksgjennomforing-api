@@ -38,6 +38,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -591,6 +592,38 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         veileder.endreInkluderingstilskudd(endreInkluderingstilskudd, avtale);
+        avtaleRepository.save(avtale);
+    }
+
+    @PostMapping("/{avtaleId}/inkluderingstilskuddutgift")
+    @Transactional
+    public void leggeTilInkluderingstilskuddUtgift(
+        @PathVariable("avtaleId") UUID avtaleId,
+        @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
+        @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
+    ) {
+        Veileder veileder = innloggingService.hentVeileder();
+        Avtale avtale = avtaleRepository.findById(avtaleId)
+            .map(this::sjekkSkrivebeskyttelse)
+            .map(sjekkeSistEndret(sistEndret))
+            .orElseThrow(RessursFinnesIkkeException::new);
+        veileder.leggeTilInkluderingstilskudd(endreInkluderingstilskudd, avtale);
+        avtaleRepository.save(avtale);
+    }
+
+    @DeleteMapping("/{avtaleId}/inkluderingstilskuddutgift")
+    @Transactional
+    public void slettInkluderingstilskuddUtgift(
+        @PathVariable("avtaleId") UUID avtaleId,
+        @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
+        @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
+    ) {
+        Veileder veileder = innloggingService.hentVeileder();
+        Avtale avtale = avtaleRepository.findById(avtaleId)
+            .map(this::sjekkSkrivebeskyttelse)
+            .map(sjekkeSistEndret(sistEndret))
+            .orElseThrow(RessursFinnesIkkeException::new);
+        veileder.slettInkluderingstilskudd(endreInkluderingstilskudd, avtale);
         avtaleRepository.save(avtale);
     }
 

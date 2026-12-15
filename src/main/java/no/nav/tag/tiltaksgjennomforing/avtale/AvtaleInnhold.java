@@ -267,5 +267,4 @@ public class AvtaleInnhold {
 
         return belop > InkluderingstilskuddAvtaleInnholdStrategy.getInkluderingstilskuddSats(avtale.getGjeldendeInnhold().getSluttDato());
     }
-
 }

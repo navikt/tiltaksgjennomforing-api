@@ -9,6 +9,7 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.abac.TilgangskontrollService
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreInkluderingstilskuddDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.InkluderingstilskuddsutgiftDTO;
 import no.nav.tag.tiltaksgjennomforing.brev.PostutsendelseService;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2GeoResponse;
@@ -16,10 +17,11 @@ import no.nav.tag.tiltaksgjennomforing.enhet.Oppfølgingsstatus;
 import no.nav.tag.tiltaksgjennomforing.enhet.veilarb.VeilarbService;
 import no.nav.tag.tiltaksgjennomforing.exceptions.ErAlleredeVeilederException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
+import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.IkkeTilgangTilDeltakerException;
+import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeEndretException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Kode6SperretForOpprettelseOgEndringException;
-import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeEndretException;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggle;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleService;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.enhet.NavEnhet;
@@ -389,6 +391,50 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
     public void endreInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
         super.sjekkTilgang(avtale);
         avtale.endreInkluderingstilskudd(endreInkluderingstilskudd, getIdentifikator());
+    }
+
+    public void leggeTilInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
+        super.sjekkTilgang(avtale);
+
+        if (endreInkluderingstilskudd.harMangler(true)) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_MANGLER_DATA);
+        }
+        if (Now.localDate().isAfter(avtale.getGjeldendeInnhold().getSluttDato())) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
+        }
+
+        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
+            .stream()
+            .filter(e -> e.id() == null)
+            .map(Inkluderingstilskuddsutgift::new)
+            .toList();
+
+        avtale.leggeTilInkluderingstilskudd(nyeInkluderingstilskuddsutgifter, getIdentifikator());
+    }
+
+    public void slettInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
+        super.sjekkTilgang(avtale);
+
+        List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
+
+        List<UUID> ider = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
+            .stream()
+            .map(InkluderingstilskuddsutgiftDTO::id)
+            .toList();
+
+        List<Inkluderingstilskuddsutgift> utgifterSomSokalSlettes = gjeldendeUtgifter
+            .stream()
+            .filter(utgift -> ider.contains(utgift.getId()))
+            .toList();
+
+        if (ider.size() != utgifterSomSokalSlettes.size()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
+        }
+        if (Now.localDate().isAfter(avtale.getGjeldendeInnhold().getSluttDato())) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
+        }
+
+        avtale.sletteInkluderingstilskudd(utgifterSomSokalSlettes, getIdentifikator());
     }
 
     public void forkortAvtale(Avtale avtale, LocalDate sluttDato, ForkortetGrunn forkortetGrunn) {

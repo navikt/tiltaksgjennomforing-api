@@ -281,7 +281,7 @@ public class TilskuddPeriode implements Comparable<TilskuddPeriode> {
         return builder.toComparison();
     }
 
-    public boolean erUtbetalingFailet() {
+    public boolean erUtetalingFailet() {
         return refusjonStatus == RefusjonStatus.UTBETALING_FEILET;
     }
 
@@ -302,6 +302,13 @@ public class TilskuddPeriode implements Comparable<TilskuddPeriode> {
         } else {
             avtale.registrerHendelse(new TilskuddsperiodeAnnullert(avtale, this));
         }
+    }
+
+    public void slett() {
+        setStatus(TilskuddPeriodeStatus.SLETTET);
+        log.atInfo()
+            .addKeyValue("avtaleId", avtale.getId().toString())
+            .log("Sletter tilskuddsperiode {} med utgått refusjon.", id);
     }
 
     public void forkort(LocalDate nySluttDato) {
