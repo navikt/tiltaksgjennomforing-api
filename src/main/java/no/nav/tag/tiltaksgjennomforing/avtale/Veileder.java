@@ -532,7 +532,7 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
 
     public void reaktiverTilskuddsperiodeOgsendTilbakeTilBeslutter(Avtale avtale) {
         super.sjekkTilgang(avtale);
-        avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter();
+        avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(true);
     }
 
     private LocalDate settStartDato(LocalDate startdato) {

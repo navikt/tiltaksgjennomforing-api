@@ -1043,6 +1043,10 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     }
 
     void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter() {
+        reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(false);
+    }
+
+    void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(boolean opprettNyGjeldendeInnhold) {
         sjekkAtIkkeAvtaleErAnnullert();
 
         var tilskuddPeriodeSomErAvslatt = tilskuddPeriode.stream()
@@ -1055,9 +1059,16 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         }
 
         if (tiltakstype.isInkluderingstilskudd()) {
-            gjeldendeInnhold.getInkluderingstilskuddsutgift().stream()
+            var utgifterMedAvslattPeriode = gjeldendeInnhold.getInkluderingstilskuddsutgift().stream()
                 .filter(utgift -> tilskuddPeriodeSomErAvslatt.contains(utgift.getTilskuddperiode()))
-                .forEach(utgift -> redigerInkluderingstilskudd(utgift, null));
+                .toList();
+            if (utgifterMedAvslattPeriode.isEmpty()) {
+                return;
+            }
+            if (opprettNyGjeldendeInnhold) {
+                gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
+            }
+            utgifterMedAvslattPeriode.forEach(this::erstattInkluderingstilskuddsutgift);
         } else {
             var rettede = tilskuddPeriode.stream()
                 .filter(TilskuddPeriode::isAktiv)
@@ -1489,7 +1500,10 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
     }
 
-    public void leggeTilInkluderingstilskudd(List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter, NavIdent utførtAv) {
+    public void leggeTilInkluderingstilskudd(
+        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter,
+        NavIdent utførtAv
+    ) {
         sjekkAtIkkeAvtaleErAnnullert();
         krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
 
@@ -1511,23 +1525,83 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (gjeldendeInnhold.overskriderInkluderingstilskuddMaksbelop()) {
             throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
         }
-        if (utførtAv != null) {
-            utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-        }
+        utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
     }
 
-    public void sletteInkluderingstilskudd(List<Inkluderingstilskuddsutgift> utgifterSomSokalSlettes, NavIdent utførtAv) {
+    public void sletteInkluderingstilskudd(
+        List<Inkluderingstilskuddsutgift> utgifterSomSkalSlettes,
+        NavIdent utførtAv
+    ) {
         sjekkAtIkkeAvtaleErAnnullert();
         krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
 
         if (!erGodkjentAvVeileder()) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
         }
-        if (utgifterSomSokalSlettes.isEmpty()) {
+        if (utgifterSomSkalSlettes.isEmpty()) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
         }
 
-        List<TilskuddPeriode> fjernedePerioder = utgifterSomSokalSlettes.stream()
+        List<TilskuddPeriode> fjernedePerioder = utledPerioderSomKanSlettes(utgifterSomSkalSlettes);
+        fjernedePerioder.forEach(tp -> {
+            tilskuddPeriode.remove(tp);
+            if (tp.getStatus().erGodkjent()) {
+                tp.annuller();
+            } else if (tp.getStatus().erUbehandlet()) {
+                tp.setAktiv(false);
+                tp.slett();
+            } else {
+                tp.setAktiv(false);
+            }
+            tilskuddPeriode.add(tp);
+        });
+
+        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
+        gjeldendeInnhold.getInkluderingstilskuddsutgift().removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
+        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
+        utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
+    }
+
+    private void erstattInkluderingstilskuddsutgift(Inkluderingstilskuddsutgift utgiftSomSkalErstattes) {
+        sjekkAtIkkeAvtaleErAnnullert();
+        krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
+
+        if (!erGodkjentAvVeileder()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
+        }
+
+        List<TilskuddPeriode> fjernedePerioder = utledPerioderSomKanSlettes(List.of(utgiftSomSkalErstattes));
+        Inkluderingstilskuddsutgift nyUtgift = new Inkluderingstilskuddsutgift(utgiftSomSkalErstattes);
+        List<TilskuddPeriode> nyeTilskuddsperioder = beregningStrategi().genererTilskuddsperioder(
+            GenererTilskuddsperioder.fra(List.of(nyUtgift))
+        );
+
+        fjernedePerioder.forEach(tp -> {
+            tilskuddPeriode.remove(tp);
+            if (tp.getStatus().erGodkjent()) {
+                tp.annuller();
+            } else if (tp.getStatus().erUbehandlet()) {
+                tp.setAktiv(false);
+                tp.slett();
+            } else {
+                tp.setAktiv(false);
+            }
+            tilskuddPeriode.add(tp);
+        });
+        List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = gjeldendeInnhold.getInkluderingstilskuddsutgift();
+        gjeldendeUtgifter.removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
+        nyUtgift.setAvtaleInnhold(gjeldendeInnhold);
+        gjeldendeUtgifter.add(nyUtgift);
+        tilskuddPeriode.addAll(nyeTilskuddsperioder);
+        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
+
+        if (gjeldendeInnhold.overskriderInkluderingstilskuddMaksbelop()) {
+            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
+        }
+    }
+
+    private List<TilskuddPeriode> utledPerioderSomKanSlettes(List<Inkluderingstilskuddsutgift> utgifter) {
+        List<TilskuddPeriode> fjernedePerioder = utgifter.stream()
             .map(Inkluderingstilskuddsutgift::getTilskuddperiode)
             .filter(Objects::nonNull)
             .toList();
@@ -1544,35 +1618,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT);
         }
 
-        fjernedePerioder.forEach(ts -> {
-            tilskuddPeriode.remove(ts);
-            if (ts.getStatus().erGodkjent()) {
-                ts.annuller();
-            } else if (ts.getStatus().erUbehandlet()) {
-                ts.setAktiv(false);
-                ts.slett();
-            } else {
-                ts.setAktiv(false);
-            }
-            tilskuddPeriode.add(ts);
-        });
-
-        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
-        List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = gjeldendeInnhold.getInkluderingstilskuddsutgift();
-        gjeldendeUtgifter.removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
-        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-        if (utførtAv != null) {
-            utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-        }
-    }
-
-    public void redigerInkluderingstilskudd(Inkluderingstilskuddsutgift utgiftSomSkalRedigieres, NavIdent utførtAv) {
-        Inkluderingstilskuddsutgift nyUtgift = new Inkluderingstilskuddsutgift(utgiftSomSkalRedigieres);
-        sletteInkluderingstilskudd(List.of(utgiftSomSkalRedigieres), null);
-        leggeTilInkluderingstilskudd(List.of(nyUtgift), null);
-        if (utførtAv != null) {
-            utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-        }
+        return fjernedePerioder;
     }
 
     public void endreOmMentor(EndreOmMentor endreOmMentor, NavIdent utførtAv) {
