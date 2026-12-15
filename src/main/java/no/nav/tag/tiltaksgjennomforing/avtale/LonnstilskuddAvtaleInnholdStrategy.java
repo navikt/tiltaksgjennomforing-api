@@ -6,6 +6,7 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
 import no.nav.tag.tiltaksgjennomforing.tilskuddsperiode.beregning.EndreTilskuddsberegning;
 import no.nav.tag.tiltaksgjennomforing.tilskuddsperiode.beregning.GenerellLonnstilskuddAvtaleBeregningStrategy;
+import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -82,5 +83,16 @@ public class LonnstilskuddAvtaleInnholdStrategy<T extends GenerellLonnstilskuddA
     public void endreSluttDato(LocalDate nySluttDato) {
         super.endreSluttDato(nySluttDato);
         beregningStrategy.reberegnTotal();
+    }
+
+    @Override
+    public void sjekkOmAltErKlarTilGodkjenning(Avtalerolle rolle) {
+        if (Utils.erNoenTomme(
+            avtaleInnhold.getSumLonnstilskudd(),
+            avtaleInnhold.getLonnstilskuddProsent(),
+            avtaleInnhold.getAvtale().getTilskuddPeriode()
+        )) {
+            throw new FeilkodeException(Feilkode.MANGLER_BEREGNING);
+        }
     }
 }

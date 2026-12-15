@@ -20,7 +20,9 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.FieldNameConstants;
+import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.exceptions.AltMåVæreFyltUtException;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
@@ -36,14 +38,13 @@ import java.util.stream.Collectors;
 
 import static no.nav.tag.tiltaksgjennomforing.utils.Utils.erTom;
 
-// Lombok
+@Slf4j
 @Data
 @Builder(toBuilder = true)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @AllArgsConstructor
 @NoArgsConstructor
 @FieldNameConstants
-// Hibernate
 @Entity
 public class AvtaleInnhold {
 
@@ -205,8 +206,18 @@ public class AvtaleInnhold {
         return inkluderingstilskuddsutgift.stream().map(Inkluderingstilskuddsutgift::new).collect(Collectors.toList());
     }
 
-    void sjekkGodkjenning() {
-        innholdStrategi().sjekkGodkjenning();
+    void sjekkOmAltErKlarTilGodkjenning(Avtalerolle rolle) {
+        if (!felterSomIkkeErFyltUt().isEmpty()) {
+            log.warn(
+                "Avtale= {}, med type= {} har ikke alle felter fylt ut for godkjenning= {}",
+                this.avtale.getAvtaleNr(),
+                this.avtale.getTiltakstype(),
+                felterSomIkkeErFyltUt()
+            );
+            throw new AltMåVæreFyltUtException();
+        }
+
+        innholdStrategi().sjekkOmAltErKlarTilGodkjenning(rolle);
     }
 
     void endreAvtale(EndreAvtaleDTO nyAvtale) {

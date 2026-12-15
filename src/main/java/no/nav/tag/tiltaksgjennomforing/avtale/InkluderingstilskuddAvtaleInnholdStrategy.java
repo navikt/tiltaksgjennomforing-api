@@ -5,6 +5,7 @@ import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.Inkluderingstilskudds
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleHolder;
+import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -62,9 +63,26 @@ public class InkluderingstilskuddAvtaleInnholdStrategy extends BaseAvtaleInnhold
         var alleFelter = new HashMap<String, Object>();
         alleFelter.putAll(super.alleFelterSomMåFyllesUt());
 
-        alleFelter.put(AvtaleInnhold.Fields.inkluderingstilskuddsutgift, avtaleInnhold.getInkluderingstilskuddsutgift());
+        var erNyInkluderingstilskudd = FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD);
+        var erUtgifterGyldige = avtaleInnhold.getInkluderingstilskuddsutgift().stream().allMatch(utgift -> {
+            if (erNyInkluderingstilskudd) {
+                return Utils.erIkkeTomme(
+                    utgift.getNavn(),
+                    utgift.getBeløp(),
+                    utgift.getBeskrivelse(),
+                    utgift.getTilskuddperiode()
+                );
+            }
+            return Utils.erIkkeTomme(
+                utgift.getBeløp(),
+                utgift.getType()
+            );
+        });
+
+        alleFelter.put(AvtaleInnhold.Fields.inkluderingstilskuddsutgift, erUtgifterGyldige ? avtaleInnhold.getInkluderingstilskuddsutgift() : null);
         alleFelter.put(AvtaleInnhold.Fields.inkluderingstilskuddBegrunnelse, avtaleInnhold.getInkluderingstilskuddBegrunnelse());
         alleFelter.put(AvtaleInnhold.Fields.harFamilietilknytning, avtaleInnhold.getHarFamilietilknytning());
+
         if (avtaleInnhold.getHarFamilietilknytning() != null && avtaleInnhold.getHarFamilietilknytning()) {
             alleFelter.put(AvtaleInnhold.Fields.familietilknytningForklaring, avtaleInnhold.getFamilietilknytningForklaring());
         }
@@ -83,16 +101,9 @@ public class InkluderingstilskuddAvtaleInnholdStrategy extends BaseAvtaleInnhold
     }
 
     @Override
-    public void sjekkGodkjenning() {
-        if (!FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD)) {
+    public void sjekkOmAltErKlarTilGodkjenning(Avtalerolle avtalerolle) {
+        if (Avtalerolle.VEILEDER != avtalerolle || !FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD)) {
             return;
-        }
-
-        boolean noenUtgifterManglerTilskuddsperioder = avtaleInnhold.getInkluderingstilskuddsutgift()
-            .stream()
-            .anyMatch(i -> i.getTilskuddperiode() == null);
-        if (noenUtgifterManglerTilskuddsperioder) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_UTGIFT_MANGLER_TILSKUDDSPERIODE);
         }
 
         boolean noenUtgifterManglerType = avtaleInnhold.getInkluderingstilskuddsutgift().stream().anyMatch(i -> i.getType() == null);

@@ -105,8 +105,8 @@ public class MentorAvtaleInnholdStrategy extends BaseAvtaleInnholdStrategy {
     }
 
     @Override
-    public void sjekkGodkjenning() {
-        if (avtaleInnhold.getGodkjentTaushetserklæringAvMentor() == null) {
+    public void sjekkOmAltErKlarTilGodkjenning(Avtalerolle rolle) {
+        if (Avtalerolle.VEILEDER == rolle && avtaleInnhold.getGodkjentTaushetserklæringAvMentor() == null) {
             throw new FeilkodeException(Feilkode.MENTOR_MÅ_SIGNERE_TAUSHETSERKLÆRING);
         }
     }
