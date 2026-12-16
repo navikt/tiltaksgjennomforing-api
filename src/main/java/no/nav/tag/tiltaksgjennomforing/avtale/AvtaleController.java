@@ -342,7 +342,6 @@ public class AvtaleController {
         avtaleRepository.save(avtale);
     }
 
-    @AuditLogging(value = "Godkjenn avtale om arbeidsmarkedstiltak", type = EventType.UPDATE, utfallSomLogges = Utfall.FEIL)
     @PostMapping("/{avtaleId}/godkjenn")
 /** Dersom innsatsgruppen er endret på en avtale vil alle godkjenninger oppheves, og vil derfor ikke rulle tilbake for å lagre opphevingene. */
     @Transactional(noRollbackFor = InnsatsgruppeEndretException.class)
@@ -400,6 +399,7 @@ public class AvtaleController {
 
     @PostMapping("/opprett-som-arbeidsgiver")
     @Transactional
+    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.FEIL)
     public ResponseEntity<?> opprettAvtaleSomArbeidsgiver(@RequestBody OpprettAvtale opprettAvtale) {
         sjekkSkrivebeskyttelse(opprettAvtale.getTiltakstype());
 
@@ -410,6 +410,7 @@ public class AvtaleController {
 
         Avtale avtale = arbeidsgiver.opprettAvtale(opprettAvtale);
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -477,6 +478,7 @@ public class AvtaleController {
         }
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -502,6 +504,7 @@ public class AvtaleController {
         avtale.leggTilMentorNavn(persondataService.hentNavn(avtale.getMentorFnr()));
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
