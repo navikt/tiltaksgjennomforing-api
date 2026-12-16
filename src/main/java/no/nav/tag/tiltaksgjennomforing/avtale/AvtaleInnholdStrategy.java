@@ -19,5 +19,5 @@ public interface AvtaleInnholdStrategy {
 
     void endreStillingsbeskrivelse(EndreStillingsbeskrivelse endreStillingsbeskrivelse);
 
-    default void sjekkGodkjenning() {}
+    default void sjekkOmAltErKlarTilGodkjenning(Avtalerolle rolle) {}
 }

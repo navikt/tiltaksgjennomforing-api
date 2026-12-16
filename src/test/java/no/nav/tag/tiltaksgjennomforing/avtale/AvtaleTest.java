@@ -1048,7 +1048,7 @@ public class AvtaleTest {
     @Test
     public void kanGodkjennesNaarAltErUtfylt() {
         Avtale avtale = TestData.enAvtaleMedAltUtfylt();
-        avtale.sjekkOmAltErKlarTilGodkjenning();
+        avtale.sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER);
     }
 
     @Test
@@ -1066,12 +1066,12 @@ public class AvtaleTest {
 
         // Later som at det har skjedd noe mystisk med prosenten, kan skyldes feil ved innhenting fra Arena
         avtale.getGjeldendeInnhold().setLonnstilskuddProsent(null);
-        assertFeilkode(Feilkode.MANGLER_BEREGNING, () -> avtale.sjekkOmAltErKlarTilGodkjenning());
+        assertFeilkode(Feilkode.MANGLER_BEREGNING, () -> avtale.sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER));
 
         // Later som at det har skjedd noe mystisk med sum, kan skyldes feil ved innhenting fra Arena
         avtale.getGjeldendeInnhold().setLonnstilskuddProsent(67);
         avtale.getGjeldendeInnhold().setSumLonnstilskudd(null);
-        assertFeilkode(Feilkode.MANGLER_BEREGNING, () -> avtale.sjekkOmAltErKlarTilGodkjenning());
+        assertFeilkode(Feilkode.MANGLER_BEREGNING, () -> avtale.sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER));
     }
 
     @Test
@@ -1369,7 +1369,7 @@ public class AvtaleTest {
             ), Avtaleopphav.ARBEIDSGIVER
         );
         avtale.endreAvtale(TestData.endringPåAlleArbeidstreningFelter(), Avtalerolle.ARBEIDSGIVER);
-        assertFeilkode(Feilkode.MANGLER_VEILEDER_PÅ_AVTALE, () -> avtale.sjekkOmAltErKlarTilGodkjenning());
+        assertFeilkode(Feilkode.MANGLER_VEILEDER_PÅ_AVTALE, () -> avtale.sjekkOmAltErKlarTilGodkjenning(Avtalerolle.ARBEIDSGIVER));
     }
 
     @Test

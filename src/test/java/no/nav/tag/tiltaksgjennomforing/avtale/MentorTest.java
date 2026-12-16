@@ -353,6 +353,21 @@ public class MentorTest {
         assertThat(avtalerMinimal.getFirst().id()).isEqualTo(altFyltUtUtenomFamilieTilknytning.getId());
     }
 
+    @Test
+    public void arbeidsgiver_og_deltaker_kan_godkjenne_før_mentor_signerer_men_ikke_veileder() {
+        Avtale avtale = TestData.enMentorAvtaleUsignert();
+
+        avtale.godkjennForArbeidsgiver(TestData.enArbeidsgiver(avtale).getIdentifikator());
+        avtale.godkjennForDeltaker(TestData.enDeltaker(avtale).getIdentifikator());
+
+        assertThat(avtale.erGodkjentAvArbeidsgiver()).isTrue();
+        assertThat(avtale.erGodkjentAvDeltaker()).isTrue();
+        assertFeilkode(
+            Feilkode.MENTOR_MÅ_SIGNERE_TAUSHETSERKLÆRING,
+            () -> avtale.godkjennForVeileder(TestData.enNavIdent())
+        );
+    }
+
     private MockHttpServletResponse hentAvtalerForMentor(Mentor mentor) throws Exception {
         return getForPart(mockMvc, mentor, "/avtaler");
     }
