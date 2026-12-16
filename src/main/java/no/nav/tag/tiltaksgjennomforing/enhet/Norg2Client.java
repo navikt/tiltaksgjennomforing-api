@@ -3,10 +3,11 @@ package no.nav.tag.tiltaksgjennomforing.enhet;
 import jakarta.validation.constraints.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.cache.CacheConfig;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Map;
 import java.util.Objects;
@@ -17,16 +18,16 @@ import java.util.Objects;
 public class Norg2Client {
     private final String baseGeografiskUrl;
     private final String baseOppfølgingUrl;
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
 
     public Norg2Client(
         Norg2GeografiskProperties norg2GeografiskProperties,
         Norg2OppfølgingProperties norg2OppfølgingProperties,
-        RestTemplate noAuthRestTemplate
+        @Qualifier("noAuthRestClient") RestClient noAuthRestClient
     ) {
         this.baseGeografiskUrl = norg2GeografiskProperties.getUrl();
         this.baseOppfølgingUrl = norg2OppfølgingProperties.getUrl();
-        this.restTemplate = noAuthRestTemplate;
+        this.restClient = noAuthRestClient;
     }
 
     @Cacheable(CacheConfig.NORGNAVN_CACHE)
@@ -42,11 +43,10 @@ public class Norg2Client {
 
     public Norg2GeoResponse hentGeografiskEnhet(String geoOmråde) {
         try {
-            Norg2GeoResponse norg2GeoResponse = restTemplate.getForObject(
-                baseGeografiskUrl + "{geoOmråde}",
-                Norg2GeoResponse.class,
-                Map.of("geoOmråde", geoOmråde)
-            );
+            Norg2GeoResponse norg2GeoResponse = restClient.get()
+                .uri(baseGeografiskUrl + "{geoOmråde}", Map.of("geoOmråde", geoOmråde))
+                .retrieve()
+                .body(Norg2GeoResponse.class);
             if (norg2GeoResponse.getEnhetNr() == null) {
                 log.warn("Fant ikke enhet med geoOmråde {}", geoOmråde);
             }
@@ -59,11 +59,10 @@ public class Norg2Client {
 
     public Norg2OppfølgingResponse hentOppfølgingsEnhet(@Pattern(regexp = "^\\d{4}$", message = "Ugyldig enhetsnummer") String enhetsnummer) {
         try {
-            Norg2OppfølgingResponse norg2OppfølgingResponse = restTemplate.getForObject(
-                baseOppfølgingUrl + "{enhetsnummer}",
-                Norg2OppfølgingResponse.class,
-                Map.of("enhetsnummer", enhetsnummer)
-            );
+            Norg2OppfølgingResponse norg2OppfølgingResponse = restClient.get()
+                .uri(baseOppfølgingUrl + "{enhetsnummer}", Map.of("enhetsnummer", enhetsnummer))
+                .retrieve()
+                .body(Norg2OppfølgingResponse.class);
             if (Objects.requireNonNull(norg2OppfølgingResponse).getNavn() == null) {
                 log.warn("Fant ingen enhet: {}", enhetsnummer);
             }

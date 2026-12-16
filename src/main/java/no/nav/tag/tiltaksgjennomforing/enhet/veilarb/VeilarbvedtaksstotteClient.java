@@ -2,46 +2,40 @@ package no.nav.tag.tiltaksgjennomforing.enhet.veilarb;
 
 import lombok.extern.slf4j.Slf4j;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.cache.CacheConfig;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 
 import java.util.Optional;
 
 @Slf4j
 @Component
 class VeilarbvedtaksstotteClient {
-    private final RestTemplate restTemplate;
+    private final RestClient restClient;
     private final VeilarbvedtaksstotteProperties properties;
 
     public VeilarbvedtaksstotteClient(
-            RestTemplate azureRestTemplate,
+            @Qualifier("azureRestClient") RestClient azureRestClient,
             VeilarbvedtaksstotteProperties properties
     ) {
-        this.restTemplate = azureRestTemplate;
+        this.restClient = azureRestClient;
         this.properties = properties;
     }
 
     @Retryable(delayString = "${tiltaksgjennomforing.retry.delay}", maxDelayString = "${tiltaksgjennomforing.retry.max-delay}", multiplier = 2, maxRetries = 2)
     @Cacheable(CacheConfig.VEILARBVEDTAKSSTOTTE_CACHE)
     public Optional<Gjeldende14aVedtakRespons> hentGjeldende14aVedtak(Gjeldende14aVedtakRequest request) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-        headers.set(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
+        Gjeldende14aVedtakRespons respons = restClient.post()
+            .uri(properties.getUrl() + "/veilarbvedtaksstotte/api/ekstern/hent-gjeldende-14a-vedtak")
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .body(request)
+            .retrieve()
+            .body(Gjeldende14aVedtakRespons.class);
 
-        ResponseEntity<Gjeldende14aVedtakRespons> response = restTemplate.exchange(
-            properties.getUrl() + "/veilarbvedtaksstotte/api/ekstern/hent-gjeldende-14a-vedtak",
-            HttpMethod.POST,
-            new HttpEntity<>(request, headers),
-            Gjeldende14aVedtakRespons.class
-        );
-
-        return Optional.ofNullable(response.getBody());
+        return Optional.ofNullable(respons);
     }
 }

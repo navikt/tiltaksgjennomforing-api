@@ -6,59 +6,71 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.GosysFeilException;
 import no.nav.tag.tiltaksgjennomforing.persondata.aktorId.AktorId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpEntity;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
 
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static java.lang.String.format;
 import static no.nav.tag.tiltaksgjennomforing.avtale.Tiltakstype.VARIG_LONNSTILSKUDD;
 import static no.nav.tag.tiltaksgjennomforing.varsel.oppgave.GosysVarselService.GOSYS_OPPRETTET_AVTALE_BESKRIVELSE;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-@ExtendWith(MockitoExtension.class)
 public class OppgaveVarselServiceTest {
 
-    private URI uri = URI.create("test");
-    private OppgaveVarselService.OppgaveResponse oppgaveResponse = new OppgaveVarselService.OppgaveResponse();
-    private OppgaveProperties oppgaveProperties = new OppgaveProperties();
+    private final URI uri = URI.create("https://oppgave.example/api/v1/oppgaver");
+    private final OppgaveProperties oppgaveProperties = new OppgaveProperties();
 
-    @Captor
-    private ArgumentCaptor<HttpEntity<OppgaveRequest>> requestCaptor;
-
-    @Mock
-    private RestTemplate stsRestTemplate;
-
+    private MockRestServiceServer server;
     private OppgaveVarselService oppgaveVarselService;
 
     @BeforeEach
     public void setUp() {
-        oppgaveResponse.setId("oppgaveId");
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
         oppgaveProperties.setOppgaveUri(uri);
-        oppgaveVarselService = new OppgaveVarselService(oppgaveProperties, stsRestTemplate);
+        oppgaveVarselService = new OppgaveVarselService(oppgaveProperties, builder.build());
     }
 
     @ParameterizedTest
     @EnumSource(Tiltakstype.class)
     public void oppretterOppgaveRequestForTiltak(Tiltakstype tiltakstype) {
-        when(stsRestTemplate.postForObject(any(URI.class), any(), any(Class.class))).thenReturn(oppgaveResponse);
         Avtale avtale = new Avtale();
         avtale.setTiltakstype(tiltakstype);
         avtale.setId(UUID.randomUUID());
         avtale.setEnhetOppfolging("1234");
+
+        server.expect(requestTo(uri))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(header("X-Correlation-ID", notNullValue()))
+            .andExpect(jsonPath("$.aktivDato").value(LocalDate.now().toString()))
+            .andExpect(jsonPath("$.aktoerId").value("aktørId"))
+            .andExpect(jsonPath("$.behandlingstema").value(tiltakstype.getBehandlingstema()))
+            .andExpect(jsonPath("$.beskrivelse").value(containsString(tiltakstype.getBeskrivelse())))
+            .andExpect(jsonPath("$.beskrivelse").value(containsString("Avtale er opprettet av arbeidsgiver på tiltak ")))
+            .andExpect(jsonPath("$.behandlingstype").value("ae0034"))
+            .andExpect(jsonPath("$.oppgavetype").value("VURD_HENV"))
+            .andExpect(jsonPath("$.prioritet").value("NORM"))
+            .andExpect(jsonPath("$.tema").value("TIL"))
+            .andExpect(jsonPath("$.tildeltEnhetsnr").value("1234"))
+            .andRespond(withSuccess("{\"id\":\"oppgaveId\"}", MediaType.APPLICATION_JSON));
 
         oppgaveVarselService.opprettOppgave(new OppgaveRequest(
                 AktorId.av("aktørId"),
@@ -68,24 +80,15 @@ public class OppgaveVarselServiceTest {
                 format(GOSYS_OPPRETTET_AVTALE_BESKRIVELSE, avtale.getTiltakstype().getBeskrivelse()),
                 avtale.getEnhetOppfolging()
         ));
-        verify(stsRestTemplate).postForObject(eq(uri), requestCaptor.capture(), eq(OppgaveVarselService.OppgaveResponse.class));
-        OppgaveRequest request = requestCaptor.getValue().getBody();
-
-        assertThat(request.getAktivDato()).isToday();
-        assertThat(request.getAktoerId()).isEqualTo("aktørId");
-        assertThat(request.getBehandlingstema()).isEqualTo(tiltakstype.getBehandlingstema());
-        assertThat(request.getBeskrivelse()).contains(tiltakstype.getBeskrivelse());
-        assertThat(request.getBeskrivelse()).contains("Avtale er opprettet av arbeidsgiver på tiltak ");
-        assertThat(request.getBehandlingstype()).isEqualTo("ae0034");
-        assertThat(request.getOppgavetype()).isEqualTo("VURD_HENV");
-        assertThat(request.getPrioritet()).isEqualTo("NORM");
-        assertThat(request.getTema()).isEqualTo("TIL");
-        assertThat(request.getTildeltEnhetsnr()).isEqualTo("1234");
+        server.verify();
     }
 
     @Test
     public void oppretterOppgaveRequestFeiler() {
-        when(stsRestTemplate.postForObject(any(URI.class), any(), any(Class.class))).thenThrow(RuntimeException.class);
+        server.expect(requestTo(uri))
+            .andExpect(method(HttpMethod.POST))
+            .andRespond(withServerError());
+
         Avtale avtale = new Avtale();
         avtale.setTiltakstype(VARIG_LONNSTILSKUDD);
         avtale.setId(UUID.randomUUID());
@@ -100,5 +103,6 @@ public class OppgaveVarselServiceTest {
                 null
             ))
         );
+        server.verify();
     }
 }

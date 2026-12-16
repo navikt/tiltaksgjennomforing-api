@@ -1,43 +1,52 @@
 package no.nav.tag.tiltaksgjennomforing.enhet.veilarb;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
+import no.nav.tag.tiltaksgjennomforing.IntegrasjonerMockServer;
 import no.nav.tag.tiltaksgjennomforing.Miljø;
+import no.nav.tag.tiltaksgjennomforing.infrastruktur.cache.CacheConfig;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseEntity;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.RestTemplate;
 
-import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
 
 @SpringBootTest
-@ActiveProfiles({Miljø.TEST})
-public class AoOppfolgingskontorClientTest {
-    @Autowired
-    AoOppfolgingskontorClient aoOppfolgingskontorClient;
+@ActiveProfiles({Miljø.TEST, Miljø.WIREMOCK})
+@DirtiesContext
+class AoOppfolgingskontorClientTest {
 
-    @MockitoBean(name = "azureRestTemplate")
-    RestTemplate azureRestTemplate;
+    @Autowired
+    private AoOppfolgingskontorClient aoOppfolgingskontorClient;
+
+    @Autowired
+    private IntegrasjonerMockServer integrasjonerMockServer;
+
+    @Autowired
+    private CacheManager cacheManager;
+
+    @BeforeEach
+    void setup() {
+        integrasjonerMockServer.getServer().resetAll();
+        Objects.requireNonNull(cacheManager.getCache(CacheConfig.AO_OPPFOLGINGSKONTOR_CACHE)).clear();
+    }
 
     @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    public void ikke_funnet_gir_tom_optional() {
-        when(azureRestTemplate.exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class)))
-                .thenReturn(ResponseEntity.ok(respons(null)));
+    void ikke_funnet_gir_tom_optional() {
+        integrasjonerMockServer.getServer()
+            .stubFor(WireMock.post(WireMock.urlEqualTo("/graphql"))
+                .atPriority(0)
+                .willReturn(WireMock.okJson("""
+                    {"data":{"kontorTilhorighet":null}}
+                    """)));
 
         assertEquals(
                 Optional.empty(),
@@ -46,13 +55,13 @@ public class AoOppfolgingskontorClientTest {
     }
 
     @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    public void graphql_feil_kaster_exception() {
-        when(azureRestTemplate.exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class)))
-                .thenReturn(ResponseEntity.ok(new KontorTilhorighetGraphqlRespons(
-                        null,
-                        List.of(new KontorTilhorighetGraphqlRespons.GraphqlFeil("Ikke tilgang"))
-                )));
+    void graphql_feil_kaster_exception() {
+        integrasjonerMockServer.getServer()
+            .stubFor(WireMock.post(WireMock.urlEqualTo("/graphql"))
+                .atPriority(0)
+                .willReturn(WireMock.okJson("""
+                    {"errors":[{"message":"Ikke tilgang"}]}
+                    """)));
 
         assertThrows(
                 IllegalStateException.class,
@@ -61,38 +70,41 @@ public class AoOppfolgingskontorClientTest {
     }
 
     @Test
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    public void retryable_test() {
-        when(azureRestTemplate.exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class)))
-                .thenThrow(new HttpServerErrorException(HttpStatusCode.valueOf(500), "Serveren kræsja"));
+    void retryable_test() {
+        integrasjonerMockServer.getServer()
+            .stubFor(WireMock.post(WireMock.urlEqualTo("/graphql"))
+                .atPriority(0)
+                .willReturn(WireMock.aResponse().withStatus(500)));
 
         assertThrows(
                 HttpServerErrorException.class,
                 () -> aoOppfolgingskontorClient.hentOppfolgingskontor(new HentOppfolgingskontorRequest("22222222222"))
         );
 
-        Mockito.verify(azureRestTemplate, Mockito.times(3))
-                .exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class));
+        integrasjonerMockServer.getServer().verify(3, WireMock.postRequestedFor(WireMock.urlEqualTo("/graphql")));
     }
 
-    @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
     @Test
-    public void cacheable_test() {
-        when(azureRestTemplate.exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class)))
-                .thenReturn(ResponseEntity.ok(respons(new Oppfolgingskontor("0906", "Nav Test", Oppfolgingskontor.KontorType.ARBEIDSOPPFOLGING))));
+    void cacheable_test() {
+        integrasjonerMockServer.getServer()
+            .stubFor(WireMock.post(WireMock.urlEqualTo("/graphql"))
+                .atPriority(0)
+                .willReturn(WireMock.okJson("""
+                    {
+                      "data": {
+                        "kontorTilhorighet": {
+                          "kontorId": "0906",
+                          "kontorNavn": "Nav Test",
+                          "kontorType": "ARBEIDSOPPFOLGING"
+                        }
+                      }
+                    }
+                    """)));
 
         aoOppfolgingskontorClient.hentOppfolgingskontor(new HentOppfolgingskontorRequest("22222222222"));
         Optional<Oppfolgingskontor> kontor = aoOppfolgingskontorClient.hentOppfolgingskontor(new HentOppfolgingskontorRequest("22222222222"));
 
         assertEquals("0906", kontor.orElseThrow().kontorId());
-        Mockito.verify(azureRestTemplate, Mockito.times(1))
-                .exchange(anyString(), eq(HttpMethod.POST), any(), eq(KontorTilhorighetGraphqlRespons.class));
-    }
-
-    private static KontorTilhorighetGraphqlRespons respons(Oppfolgingskontor kontor) {
-        return new KontorTilhorighetGraphqlRespons(
-                new KontorTilhorighetGraphqlRespons.Data(kontor),
-                null
-        );
+        integrasjonerMockServer.getServer().verify(1, WireMock.postRequestedFor(WireMock.urlEqualTo("/graphql")));
     }
 }
