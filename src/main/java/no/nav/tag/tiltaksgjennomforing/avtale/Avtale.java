@@ -1043,10 +1043,6 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     }
 
     void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter() {
-        reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(false);
-    }
-
-    void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(boolean opprettNyGjeldendeInnhold) {
         sjekkAtIkkeAvtaleErAnnullert();
 
         var tilskuddPeriodeSomErAvslatt = tilskuddPeriode.stream()
@@ -1059,20 +1055,18 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         }
 
         if (tiltakstype.isInkluderingstilskudd()) {
-            var utgifterMedAvslattPeriode = gjeldendeInnhold.getInkluderingstilskuddsutgift().stream()
+            var rettede = gjeldendeInnhold.getInkluderingstilskuddsutgift().stream()
                 .filter(utgift -> tilskuddPeriodeSomErAvslatt.contains(utgift.getTilskuddperiode()))
+                .map(utgift -> {
+                    TilskuddPeriode nyTp = utgift.getTilskuddperiode().deaktiverOgLagNyUbehandlet();
+                    utgift.setTilskuddperiode(nyTp);
+                    return nyTp;
+                })
                 .toList();
-            if (utgifterMedAvslattPeriode.isEmpty()) {
-                return;
-            }
-            if (opprettNyGjeldendeInnhold) {
-                gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
-            }
-            utgifterMedAvslattPeriode.forEach(this::erstattInkluderingstilskuddsutgift);
+            tilskuddPeriode.addAll(rettede);
         } else {
-            var rettede = tilskuddPeriode.stream()
-                .filter(TilskuddPeriode::isAktiv)
-                .filter(t -> t.getStatus() == TilskuddPeriodeStatus.AVSLÅTT)
+            var rettede = tilskuddPeriodeSomErAvslatt
+                .stream()
                 .map(TilskuddPeriode::deaktiverOgLagNyUbehandlet)
                 .toList();
             tilskuddPeriode.addAll(rettede);
@@ -1560,44 +1554,6 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         gjeldendeInnhold.getInkluderingstilskuddsutgift().removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
         getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
         utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-    }
-
-    private void erstattInkluderingstilskuddsutgift(Inkluderingstilskuddsutgift utgiftSomSkalErstattes) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
-
-        if (!erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
-        }
-
-        List<TilskuddPeriode> fjernedePerioder = utledPerioderSomKanSlettes(List.of(utgiftSomSkalErstattes));
-        Inkluderingstilskuddsutgift nyUtgift = new Inkluderingstilskuddsutgift(utgiftSomSkalErstattes);
-        List<TilskuddPeriode> nyeTilskuddsperioder = beregningStrategi().genererTilskuddsperioder(
-            GenererTilskuddsperioder.fra(List.of(nyUtgift))
-        );
-
-        fjernedePerioder.forEach(tp -> {
-            tilskuddPeriode.remove(tp);
-            if (tp.getStatus().erGodkjent()) {
-                tp.annuller();
-            } else if (tp.getStatus().erUbehandlet()) {
-                tp.setAktiv(false);
-                tp.slett();
-            } else {
-                tp.setAktiv(false);
-            }
-            tilskuddPeriode.add(tp);
-        });
-        List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = gjeldendeInnhold.getInkluderingstilskuddsutgift();
-        gjeldendeUtgifter.removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
-        nyUtgift.setAvtaleInnhold(gjeldendeInnhold);
-        gjeldendeUtgifter.add(nyUtgift);
-        tilskuddPeriode.addAll(nyeTilskuddsperioder);
-        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-
-        if (gjeldendeInnhold.overskriderInkluderingstilskuddMaksbelop()) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
-        }
     }
 
     private List<TilskuddPeriode> utledPerioderSomKanSlettes(List<Inkluderingstilskuddsutgift> utgifter) {

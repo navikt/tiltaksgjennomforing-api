@@ -228,34 +228,7 @@ public class InkluderingstilskuddTest {
     }
 
     @Test
-    public void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter_oppretter_ny_versjon_og_ubehandlet_periode_for_avslaatt_utgift() {
-        Avtale avtale = godkjentInkluderingstilskuddAvtale();
-        AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
-        Inkluderingstilskuddsutgift avslattUtgift = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
-        TilskuddPeriode avslattPeriode = avslattUtgift.getTilskuddperiode();
-        avslattPeriode.setStatus(TilskuddPeriodeStatus.AVSLÅTT);
-
-        avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter(true);
-
-        assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(forrigeVersjon.getVersjon() + 1);
-        assertThat(forrigeVersjon.getInkluderingstilskuddsutgift()).contains(avslattUtgift);
-        assertThat(avslattPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.AVSLÅTT);
-        assertThat(avslattPeriode.isAktiv()).isFalse();
-        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
-            .hasSize(3)
-            .noneMatch(utgift -> utgift.getTilskuddperiode() == avslattPeriode)
-            .anySatisfy(utgift -> {
-                assertThat(utgift.getType()).isEqualTo(avslattUtgift.getType());
-                assertThat(utgift.getBeløp()).isEqualTo(avslattUtgift.getBeløp());
-                assertThat(utgift.getTilskuddperiode().getStatus()).isEqualTo(TilskuddPeriodeStatus.UBEHANDLET);
-                assertThat(utgift.getTilskuddperiode().isAktiv()).isTrue();
-                assertThat(utgift.getTilskuddperiode().getStartDato()).isEqualTo(avslattPeriode.getStartDato());
-                assertThat(utgift.getTilskuddperiode().getSluttDato()).isEqualTo(avslattPeriode.getSluttDato());
-            });
-    }
-
-    @Test
-    public void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter_uten_ny_versjon_kaster_ikke_ConcurrentModificationException() {
+    public void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter_erstatter_periode_for_avslaatt_utgift_uten_ny_versjon() {
         Avtale avtale = godkjentInkluderingstilskuddAvtale();
         AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
         Inkluderingstilskuddsutgift avslattUtgift = forrigeVersjon.getInkluderingstilskuddsutgift().getFirst();
@@ -264,11 +237,52 @@ public class InkluderingstilskuddTest {
 
         avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter();
 
+        TilskuddPeriode nyPeriode = avslattUtgift.getTilskuddperiode();
+
         assertThat(avtale.getGjeldendeInnhold()).isSameAs(forrigeVersjon);
-        assertThat(avslattPeriode.isAktiv()).isFalse();
+        assertThat(avtale.getGjeldendeInnhold().getVersjon()).isEqualTo(forrigeVersjon.getVersjon());
         assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
             .hasSize(3)
+            .contains(avslattUtgift)
             .noneMatch(utgift -> utgift.getTilskuddperiode() == avslattPeriode);
+        assertThat(avslattPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.AVSLÅTT);
+        assertThat(avslattPeriode.isAktiv()).isFalse();
+        assertThat(nyPeriode)
+            .isNotSameAs(avslattPeriode)
+            .isIn(avtale.getTilskuddPeriode());
+        assertThat(nyPeriode.getStatus()).isEqualTo(TilskuddPeriodeStatus.UBEHANDLET);
+        assertThat(nyPeriode.isAktiv()).isTrue();
+        assertThat(nyPeriode.getStartDato()).isEqualTo(avslattPeriode.getStartDato());
+        assertThat(nyPeriode.getSluttDato()).isEqualTo(avslattPeriode.getSluttDato());
+    }
+
+    @Test
+    public void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter_haandterer_flere_avslaatte_utgifter_uten_ny_versjon() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        AvtaleInnhold forrigeVersjon = avtale.getGjeldendeInnhold();
+        List<Inkluderingstilskuddsutgift> avslatteUtgifter = forrigeVersjon.getInkluderingstilskuddsutgift().subList(0, 2);
+        List<TilskuddPeriode> avslattePerioder = avslatteUtgifter.stream()
+            .map(Inkluderingstilskuddsutgift::getTilskuddperiode)
+            .toList();
+        avslattePerioder.forEach(periode -> periode.setStatus(TilskuddPeriodeStatus.AVSLÅTT));
+
+        avtale.reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter();
+
+        assertThat(avtale.getGjeldendeInnhold()).isSameAs(forrigeVersjon);
+        assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
+            .hasSize(3)
+            .containsAll(avslatteUtgifter)
+            .noneMatch(utgift -> avslattePerioder.contains(utgift.getTilskuddperiode()));
+        assertThat(avslattePerioder).allSatisfy(periode -> {
+            assertThat(periode.getStatus()).isEqualTo(TilskuddPeriodeStatus.AVSLÅTT);
+            assertThat(periode.isAktiv()).isFalse();
+        });
+        assertThat(avslatteUtgifter)
+            .extracting(Inkluderingstilskuddsutgift::getTilskuddperiode)
+            .allSatisfy(periode -> {
+                assertThat(periode.getStatus()).isEqualTo(TilskuddPeriodeStatus.UBEHANDLET);
+                assertThat(periode.isAktiv()).isTrue();
+            });
     }
 
     @ParameterizedTest
