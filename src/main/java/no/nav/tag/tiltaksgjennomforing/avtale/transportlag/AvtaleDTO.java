@@ -24,6 +24,8 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static java.util.Optional.ofNullable;
+
 @Builder(toBuilder = true)
 public record AvtaleDTO(
     UUID id,
@@ -218,5 +220,25 @@ public record AvtaleDTO(
     @JsonIgnore
     public FnrOgBedrift getFnrOgBedrift() {
         return fnrOgBedrift;
+    }
+
+    public AvtaleDTO utenNavTilknytningOgAnnullertgrunn() {
+        return this.toBuilder()
+            .annullertGrunn(null)
+            .innsatsgruppe(null)
+            .enhetGeografisk(null)
+            .enhetsnavnGeografisk(null)
+            .enhetOppfolging(null)
+            .enhetsnavnOppfolging(null)
+            .tilskuddPeriode(this.tilskuddPeriode().stream()
+                .map(TilskuddPeriodeDTO::utenNavTilknytning)
+                .collect(Collectors.toCollection(TreeSet::new))
+            )
+            .gjeldendeTilskuddsperiode(ofNullable(this.gjeldendeTilskuddsperiode())
+                .map(TilskuddPeriodeDTO::utenNavTilknytning
+                ).orElse(null)
+            )
+            .gjeldendeInnhold(this.gjeldendeInnhold().utenNavTilknytning())
+            .build();
     }
 }

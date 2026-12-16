@@ -1,7 +1,10 @@
 package no.nav.tag.tiltaksgjennomforing.avtale.transportlag;
 
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.NonNull;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avslagsårsak;
+import no.nav.tag.tiltaksgjennomforing.avtale.Avtalerolle;
 import no.nav.tag.tiltaksgjennomforing.avtale.NavIdent;
 import no.nav.tag.tiltaksgjennomforing.avtale.RefusjonStatus;
 import no.nav.tag.tiltaksgjennomforing.avtale.TilskuddPeriode;
@@ -15,6 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+@Builder(toBuilder = true)
 public record TilskuddPeriodeDTO(
     UUID id,
     Integer beløp,
@@ -98,5 +102,12 @@ public record TilskuddPeriodeDTO(
                 Optional.ofNullable(o.avslåttAvNavIdent()).map(NavIdent::asString).orElse(null)
             )
             .toComparison();
+    }
+
+    public TilskuddPeriodeDTO utenNavTilknytning() {
+        return this.toBuilder()
+            .enhet(null)
+            .enhetsnavn(null)
+            .build();
     }
 }

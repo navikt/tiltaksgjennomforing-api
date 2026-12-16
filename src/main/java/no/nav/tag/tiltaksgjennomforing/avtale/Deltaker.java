@@ -5,14 +5,17 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetDeltaker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.exceptions.RolleHarIkkeTilgangException;
 import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
+import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import static no.nav.tag.tiltaksgjennomforing.autorisasjon.Avslagskode.IKKE_TILGANG_TIL_DELTAKER;
 
@@ -55,6 +58,8 @@ public class Deltaker extends Avtalepart<Fnr> {
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtale) {
         if (avtale.tiltakstype().isMentor()) {
+            // For mentor-avtaler er lønnsutgifter knyttet opp mot mentorens lønn,
+            // som deltaker ikke burde ha innsyn i.
             return avtale.toBuilder()
                 .mentorFnr(null)
                 .gjeldendeInnhold(avtale.gjeldendeInnhold().toBuilder()
@@ -69,10 +74,45 @@ public class Deltaker extends Avtalepart<Fnr> {
                     .mentorValgtLonnstypeBelop(null)
                     .otpSats(null)
                     .otpBelop(null)
+                    .sumLonnsutgifter(null)
+                    .sumLonnstilskudd(null)
                     .build())
+                .gjeldendeTilskuddsperiode(
+                    Optional.ofNullable(avtale.gjeldendeTilskuddsperiode())
+                        .map(it -> it.toBuilder().beløp(null).build())
+                        .orElse(null)
+                )
+                .tilskuddPeriode(avtale.tilskuddPeriode().stream()
+                    .map(it -> it.toBuilder().beløp(null).build())
+                    .collect(Collectors.toCollection(TreeSet::new))
+                )
                 .build();
         }
         return avtale;
+    }
+
+    @Override
+    public AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO) {
+        if (tiltakstype.isMentor()) {
+            // For mentor-avtaler er lønnsutgifter knyttet opp mot mentorens lønn,
+            // som deltaker ikke burde ha innsyn i.
+            return avtaleinnholdDTO.toBuilder()
+                .arbeidsgiveravgift(null)
+                .arbeidsgiveravgiftBelop(null)
+                .feriepengesats(null)
+                .feriepengerBelop(null)
+                .lonnstilskuddProsent(null)
+                .manedslonn(null)
+                .mentorTimelonn(null)
+                .mentorValgtLonnstype(null)
+                .mentorValgtLonnstypeBelop(null)
+                .otpSats(null)
+                .otpBelop(null)
+                .sumLonnsutgifter(null)
+                .sumLonnstilskudd(null)
+                .build();
+        }
+        return avtaleinnholdDTO;
     }
 
     @Override
