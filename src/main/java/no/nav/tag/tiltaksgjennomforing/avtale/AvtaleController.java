@@ -19,6 +19,7 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.RessursFinnesIkkeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.TiltaksgjennomforingException;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleService;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.AuditLogging;
+import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.AuditLoggingService;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.EventType;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.Utfall;
 import no.nav.tag.tiltaksgjennomforing.okonomi.KontoregisterService;
@@ -81,6 +82,7 @@ public class AvtaleController {
     private final AktsomhetService aktsomhetService;
     private final PersondataService persondataService;
     private final FeatureToggleService featureToggleService;
+    private final AuditLoggingService auditLoggingService;
 
     @AuditLogging("Hent detaljer for avtale om arbeidsmarkedstiltak")
     @GetMapping("/{avtaleId}")
@@ -340,6 +342,7 @@ public class AvtaleController {
         avtaleRepository.save(avtale);
     }
 
+    @AuditLogging(value = "Godkjenn avtale om arbeidsmarkedstiltak", type = EventType.UPDATE, utfallSomLogges = Utfall.FEIL)
     @PostMapping("/{avtaleId}/godkjenn")
 /** Dersom innsatsgruppen er endret på en avtale vil alle godkjenninger oppheves, og vil derfor ikke rulle tilbake for å lagre opphevingene. */
     @Transactional(noRollbackFor = InnsatsgruppeEndretException.class)
@@ -354,7 +357,8 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         avtalepart.godkjennAvtale(avtale);
-        avtaleRepository.save(avtale);
+        Avtale lagretAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, lagretAvtale);
     }
 
     @PostMapping({ "/{avtaleId}/mentorGodkjennTaushetserklæring", "/{avtaleId}/godkjenn-taushetserklaering" })
