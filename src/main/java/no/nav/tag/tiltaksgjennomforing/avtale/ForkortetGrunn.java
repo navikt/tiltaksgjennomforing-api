@@ -5,7 +5,6 @@ import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Objects;
-import java.util.Optional;
 
 @Getter
 @AllArgsConstructor(staticName = "av")
@@ -21,14 +20,21 @@ public class ForkortetGrunn {
     private String grunn;
     private String annetGrunn;
 
-    public Optional<String> utled() {
+    public String utledUtenFritekst() {
         if (StringUtils.isBlank(grunn)) {
-            return Optional.empty();
+            return null;
+        }
+        return ANNET.equals(grunn) ? "Annet" : grunn;
+    }
+
+    public String utled() {
+        if (StringUtils.isBlank(grunn)) {
+            return null;
         }
         if (ANNET.equals(grunn)) {
-            return StringUtils.isBlank(annetGrunn) ? Optional.empty() : Optional.of(annetGrunn);
+            return StringUtils.isBlank(annetGrunn) ? null : annetGrunn;
         }
-        return Optional.of(grunn);
+        return grunn;
     }
 
     public boolean mangler() {

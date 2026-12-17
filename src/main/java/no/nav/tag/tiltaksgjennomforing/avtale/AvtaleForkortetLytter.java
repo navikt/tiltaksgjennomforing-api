@@ -18,8 +18,7 @@ public class AvtaleForkortetLytter {
             event.getAvtaleInnhold(),
             event.getUtførtAv(),
             event.getNySluttDato(),
-            event.getForkortetGrunn().getGrunn(),
-            event.getForkortetGrunn().getAnnetGrunn()
+            event.getForkortetGrunn()
         ));
     }
 
@@ -30,8 +29,7 @@ public class AvtaleForkortetLytter {
             event.getAvtaleInnhold(),
             Identifikator.ARENA,
             event.getNySluttDato(),
-            event.getForkortetGrunn().getGrunn(),
-            event.getForkortetGrunn().getAnnetGrunn()
+            event.getForkortetGrunn()
         ));
     }
 }

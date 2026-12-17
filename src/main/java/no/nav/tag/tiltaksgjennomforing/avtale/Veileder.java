@@ -17,9 +17,9 @@ import no.nav.tag.tiltaksgjennomforing.enhet.veilarb.VeilarbService;
 import no.nav.tag.tiltaksgjennomforing.exceptions.ErAlleredeVeilederException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.IkkeTilgangTilDeltakerException;
+import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeEndretException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Kode6SperretForOpprettelseOgEndringException;
-import no.nav.tag.tiltaksgjennomforing.exceptions.InnsatsgruppeEndretException;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggle;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleService;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.enhet.NavEnhet;
@@ -163,7 +163,7 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
         );
     }
 
-    public void annullerAvtale(String annullerGrunn, Avtale avtale) {
+    public void annullerAvtale(AnnullertGrunn annullerGrunn, Avtale avtale) {
         sjekkTilgang(avtale);
         avtale.annuller(this, annullerGrunn);
     }

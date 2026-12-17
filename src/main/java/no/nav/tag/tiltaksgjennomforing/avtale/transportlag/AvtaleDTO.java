@@ -76,7 +76,7 @@ public record AvtaleDTO(
             new AvtaleInnholdDTO(avtale.getGjeldendeInnhold()),
             avtale.getSistEndret(),
             avtale.getAnnullertTidspunkt(),
-            avtale.getAnnullertGrunn(),
+            avtale.getAnnullertGrunn().getVerdi(),
             avtale.getEnhetGeografisk(),
             avtale.getEnhetsnavnGeografisk(),
             avtale.getEnhetOppfolging(),

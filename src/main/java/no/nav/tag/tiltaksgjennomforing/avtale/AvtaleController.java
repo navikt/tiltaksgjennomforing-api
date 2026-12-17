@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import no.nav.security.token.support.core.api.Protected;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggingService;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AnnullertGrunnDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
@@ -778,7 +779,7 @@ public class AvtaleController {
     @Transactional
     public AvtaleDTO annuller(
             @PathVariable("avtaleId") UUID avtaleId,
-            @RequestBody AnnullertInfo annullertInfo,
+            @RequestBody AnnullertGrunnDTO annullertInfo,
             @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
     ) {
         Veileder veileder = innloggingService.hentVeileder();
@@ -786,7 +787,7 @@ public class AvtaleController {
             .map(this::sjekkSkrivebeskyttelse)
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
-        veileder.annullerAvtale(annullertInfo.getAnnullertGrunn(), avtale);
+        veileder.annullerAvtale(AnnullertGrunn.map(annullertInfo), avtale);
         avtaleRepository.save(avtale);
         return new AvtaleDTO(avtale);
     }

@@ -1,6 +1,7 @@
 package no.nav.tag.tiltaksgjennomforing.autorisasjon;
 
 import no.nav.tag.tiltaksgjennomforing.SyntetiskFnr;
+import no.nav.tag.tiltaksgjennomforing.avtale.AnnullertGrunn;
 import no.nav.tag.tiltaksgjennomforing.avtale.Arbeidsgiver;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtale;
 import no.nav.tag.tiltaksgjennomforing.avtale.AvtaleRepository;
@@ -31,7 +32,7 @@ public class InnloggetArbeidsgiverTest {
     @Test
     public void hentAvtale_uten_annullertGrunn() {
         Avtale avtale = TestData.enArbeidstreningAvtale();
-        avtale.setAnnullertGrunn("Hemmelig");
+        avtale.setAnnullertGrunn(AnnullertGrunn.av("Hemmelig"));
 
         Arbeidsgiver arbeidsgiver = TestData.enArbeidsgiver(avtale);
 
@@ -43,7 +44,7 @@ public class InnloggetArbeidsgiverTest {
     @Test
     public void hentAvtalerForMinsideArbeidsgiver_uten_annullertGrunn() {
         Avtale avtale = TestData.enArbeidstreningAvtale();
-        avtale.setAnnullertGrunn("Hemmelig");
+        avtale.setAnnullertGrunn(AnnullertGrunn.av("Hemmelig"));
 
         Arbeidsgiver arbeidsgiver = TestData.enArbeidsgiver(avtale);
 

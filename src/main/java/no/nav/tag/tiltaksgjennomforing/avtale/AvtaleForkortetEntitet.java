@@ -29,15 +29,15 @@ public class AvtaleForkortetEntitet {
     public AvtaleForkortetEntitet() {
     }
 
-    public AvtaleForkortetEntitet(Avtale avtale, AvtaleInnhold avtaleInnhold, Identifikator utførtAv, LocalDate nySluttDato, String grunn, String annetGrunn) {
+    public AvtaleForkortetEntitet(Avtale avtale, AvtaleInnhold avtaleInnhold, Identifikator utførtAv, LocalDate nySluttDato, ForkortetGrunn forkortetGrunn) {
         this.id = UUID.randomUUID();
         this.avtaleId = avtale.getId();
         this.avtaleInnholdId = avtaleInnhold.getId();
         this.tidspunkt = Now.instant();
         this.utførtAv = utførtAv;
         this.nySluttDato = nySluttDato;
-        this.grunn = grunn;
-        this.annetGrunn = annetGrunn;
+        this.grunn = forkortetGrunn.getGrunn();
+        this.annetGrunn = forkortetGrunn.getAnnetGrunn();
     }
 
 
