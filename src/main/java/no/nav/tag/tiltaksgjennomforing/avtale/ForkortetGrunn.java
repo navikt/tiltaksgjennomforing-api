@@ -24,7 +24,11 @@ public class ForkortetGrunn {
         if (StringUtils.isBlank(grunn)) {
             return null;
         }
-        return ANNET.equals(grunn) ? "Annet" : grunn;
+        return switch (grunn) {
+            case BEGYNT_I_ARBEID, FÅTT_TILBUD_OM_ANNET_TILTAK, SYK, IKKE_MØTT,
+                 FULLFØRT, AVSLUTTET_I_ARENA -> grunn;
+            default -> ANNET;
+        };
     }
 
     public String utled() {
