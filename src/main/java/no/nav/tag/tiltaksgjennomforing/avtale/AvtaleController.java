@@ -410,7 +410,7 @@ public class AvtaleController {
 
         Avtale avtale = arbeidsgiver.opprettAvtale(opprettAvtale);
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
-        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -478,7 +478,7 @@ public class AvtaleController {
         }
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
-        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -504,7 +504,7 @@ public class AvtaleController {
         avtale.leggTilMentorNavn(persondataService.hentNavn(avtale.getMentorFnr()));
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
-        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
