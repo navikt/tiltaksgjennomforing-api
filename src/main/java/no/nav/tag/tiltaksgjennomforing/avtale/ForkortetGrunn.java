@@ -5,6 +5,7 @@ import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.Objects;
+import java.util.Optional;
 
 @Getter
 @AllArgsConstructor(staticName = "av")
@@ -42,7 +43,7 @@ public class ForkortetGrunn {
     }
 
     public boolean mangler() {
-        return utled().isEmpty();
+        return Optional.ofNullable(utled()).map(String::isEmpty).orElse(true);
     }
 
     @Override
