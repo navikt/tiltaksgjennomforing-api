@@ -60,7 +60,7 @@ public class InkluderingstilskuddAvtaleFasade {
     }
 
     public void leggeTil(
-        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter,
+        Inkluderingstilskuddsutgift nyUtgift,
         NavIdent utfortAv
     ) {
         avtale.sjekkAtIkkeAvtaleErAnnullert();
@@ -68,18 +68,18 @@ public class InkluderingstilskuddAvtaleFasade {
         if (!avtale.erGodkjentAvVeileder()) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
         }
-        if (nyeInkluderingstilskuddsutgifter.isEmpty()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
-        }
 
         AvtaleInnhold nyVersjon = avtale.nyGodkjentVersjon(AvtaleInnholdType.LEGG_TIL_INKLUDERINGSTILSKUDD);
-        nyVersjon.getInkluderingstilskuddsutgift().addAll(nyeInkluderingstilskuddsutgifter);
+        nyVersjon.getInkluderingstilskuddsutgift().add(nyUtgift);
         nyVersjon.getInkluderingstilskuddsutgift().forEach(i -> i.setAvtaleInnhold(nyVersjon));
 
-        List<TilskuddPeriode> nyeTilskuddsperioder = avtale.beregningStrategi().genererTilskuddsperioder(
-            GenererTilskuddsperioder.fra(nyeInkluderingstilskuddsutgifter)
-        );
-        avtale.getTilskuddPeriode().addAll(nyeTilskuddsperioder);
+        TilskuddPeriode nyTilskuddsperioder = avtale.beregningStrategi()
+            .genererTilskuddsperioder(GenererTilskuddsperioder.fra(List.of(nyUtgift)))
+            .stream()
+            .findFirst()
+            .orElseThrow(() -> new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_REDIGERE_UTGIFT));
+
+        avtale.getTilskuddPeriode().add(nyTilskuddsperioder);
 
         if (nyVersjon.overskriderInkluderingstilskuddMaksbelop()) {
             throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
@@ -149,10 +149,10 @@ public class InkluderingstilskuddAvtaleFasade {
 
         redigertUtgift.setId(null); // Generer ny id for utgiften
         redigertUtgift.setTilskuddperiode(nyTilskuddsperioder);
-        redigertUtgift.setAvtaleInnhold(nyVersjon);
 
         nyVersjon.getInkluderingstilskuddsutgift().removeIf(utgift -> utgift.getTilskuddperiode() == periodeSomSkalSlettes);
         nyVersjon.getInkluderingstilskuddsutgift().add(redigertUtgift);
+        nyVersjon.getInkluderingstilskuddsutgift().forEach(i -> i.setAvtaleInnhold(nyVersjon));
         avtale.getTilskuddPeriode().add(nyTilskuddsperioder);
 
         if (nyVersjon.overskriderInkluderingstilskuddMaksbelop()) {

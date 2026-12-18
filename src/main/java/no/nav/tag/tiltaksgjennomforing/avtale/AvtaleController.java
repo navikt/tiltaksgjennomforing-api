@@ -596,25 +596,9 @@ public class AvtaleController {
         avtaleRepository.save(avtale);
     }
 
-    @PostMapping("/{avtaleId}/inkluderingstilskuddutgift")
     @Transactional
-    public void leggeTilInkluderingstilskudd(
-        @PathVariable("avtaleId") UUID avtaleId,
-        @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
-        @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
-    ) {
-        Veileder veileder = innloggingService.hentVeileder();
-        Avtale avtale = avtaleRepository.findById(avtaleId)
-            .map(this::sjekkSkrivebeskyttelse)
-            .map(sjekkeSistEndret(sistEndret))
-            .orElseThrow(RessursFinnesIkkeException::new);
-        veileder.leggeTilInkluderingstilskudd(endreInkluderingstilskudd, avtale);
-        avtaleRepository.save(avtale);
-    }
-
     @PutMapping("/{avtaleId}/inkluderingstilskuddutgift")
-    @Transactional
-    public void redigerInkluderingstilskudd(
+    public void endreInkluderingstilskudd(
         @PathVariable("avtaleId") UUID avtaleId,
         @RequestBody InkluderingstilskuddsutgiftDTO inkluderingstilskuddsutgiftDTO,
         @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
@@ -624,12 +608,12 @@ public class AvtaleController {
             .map(this::sjekkSkrivebeskyttelse)
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
-        veileder.redigerInkluderingstilskudd(inkluderingstilskuddsutgiftDTO, avtale);
+        veileder.endreInkluderingstilskudd(inkluderingstilskuddsutgiftDTO, avtale);
         avtaleRepository.save(avtale);
     }
 
-    @DeleteMapping("/{avtaleId}/inkluderingstilskuddutgift")
     @Transactional
+    @DeleteMapping("/{avtaleId}/inkluderingstilskuddutgift")
     public void slettInkluderingstilskudd(
         @PathVariable("avtaleId") UUID avtaleId,
         @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,

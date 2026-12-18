@@ -9,6 +9,7 @@ import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +34,10 @@ public record InkluderingstilskuddsutgiftDTO(
             Optional.ofNullable(dbEntitet.getTilskuddperiode()).map(TilskuddPeriode::getStartDato).orElse(null),
             Optional.ofNullable(dbEntitet.getTilskuddperiode()).map(TilskuddPeriode::getSluttDato).orElse(null)
         );
+    }
+
+    public boolean harId() {
+        return Objects.nonNull(id);
     }
 
     public boolean harMangler(boolean toggle) {
