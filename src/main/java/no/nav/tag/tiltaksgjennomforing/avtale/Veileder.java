@@ -388,36 +388,36 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
         avtale.endreMål(endreMål, getIdentifikator());
     }
 
-    public void endreInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
+    public void endreInkluderingstilskudd(EndreInkluderingstilskuddDTO dto, Avtale avtale) {
         super.sjekkTilgang(avtale);
-        avtale.endreInkluderingstilskudd(endreInkluderingstilskudd, getIdentifikator());
+        avtale.somInkluderingstilskudd().endre(dto, getIdentifikator());
     }
 
-    public void leggeTilInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
+    public void leggeTilInkluderingstilskudd(EndreInkluderingstilskuddDTO dto, Avtale avtale) {
         super.sjekkTilgang(avtale);
 
-        if (endreInkluderingstilskudd.harMangler(true)) {
+        if (dto.harMangler(true)) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_MANGLER_DATA);
         }
         if (Now.localDate().isAfter(avtale.getGjeldendeInnhold().getSluttDato())) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
         }
 
-        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
+        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter = dto.getInkluderingstilskuddsutgift()
             .stream()
             .filter(e -> e.id() == null)
             .map(Inkluderingstilskuddsutgift::new)
             .toList();
 
-        avtale.leggeTilInkluderingstilskudd(nyeInkluderingstilskuddsutgifter, getIdentifikator());
+        avtale.somInkluderingstilskudd().leggeTil(nyeInkluderingstilskuddsutgifter, getIdentifikator());
     }
 
-    public void slettInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, Avtale avtale) {
+    public void slettInkluderingstilskudd(EndreInkluderingstilskuddDTO dto, Avtale avtale) {
         super.sjekkTilgang(avtale);
 
         List<Inkluderingstilskuddsutgift> gjeldendeUtgifter = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
 
-        List<UUID> ider = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
+        List<UUID> ider = dto.getInkluderingstilskuddsutgift()
             .stream()
             .map(InkluderingstilskuddsutgiftDTO::id)
             .toList();
@@ -434,7 +434,27 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
         }
 
-        avtale.sletteInkluderingstilskudd(utgifterSomSokalSlettes, getIdentifikator());
+        avtale.somInkluderingstilskudd().slette(utgifterSomSokalSlettes, getIdentifikator());
+    }
+
+    public void redigerInkluderingstilskudd(InkluderingstilskuddsutgiftDTO dto, Avtale avtale) {
+        super.sjekkTilgang(avtale);
+
+        boolean utgiftEksisterer = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()
+            .stream()
+            .anyMatch(utgift -> utgift.getId().equals(dto.id()));
+
+        if (dto.harMangler(true)) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_MANGLER_DATA);
+        }
+        if (!utgiftEksisterer) {
+            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_REDIGERE_UTGIFT);
+        }
+        if (Now.localDate().isAfter(avtale.getGjeldendeInnhold().getSluttDato())) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_ETTER_SLUTTDATO);
+        }
+
+        avtale.somInkluderingstilskudd().rediger(dto.id(), Inkluderingstilskuddsutgift.map(dto), getIdentifikator());
     }
 
     public void forkortAvtale(Avtale avtale, LocalDate sluttDato, ForkortetGrunn forkortetGrunn) {

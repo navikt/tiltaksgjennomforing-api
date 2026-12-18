@@ -54,7 +54,6 @@ import no.nav.tag.tiltaksgjennomforing.avtale.events.GodkjentForEtterregistrerin
 import no.nav.tag.tiltaksgjennomforing.avtale.events.GodkjentPaVegneAvArbeidsgiver;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.GodkjentPaVegneAvDeltaker;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.GodkjentPaVegneAvDeltakerOgArbeidsgiver;
-import no.nav.tag.tiltaksgjennomforing.avtale.events.InkluderingstilskuddEndret;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.KidOgKontonummerEndret;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.KontaktinformasjonEndret;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.MålEndret;
@@ -72,7 +71,6 @@ import no.nav.tag.tiltaksgjennomforing.avtale.events.TilskuddsperiodeAvslått;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.TilskuddsperiodeGodkjent;
 import no.nav.tag.tiltaksgjennomforing.avtale.startOgSluttDatoStrategy.StartOgSluttdatoStrategy;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
-import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreInkluderingstilskuddDTO;
 import no.nav.tag.tiltaksgjennomforing.datadeling.AvtaleHendelseUtførtAv;
 import no.nav.tag.tiltaksgjennomforing.enhet.Formidlingsgruppe;
 import no.nav.tag.tiltaksgjennomforing.enhet.Innsatsgruppe;
@@ -85,7 +83,6 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.SamtidigeEndringerException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.VeilederSkalGodkjenneSistException;
-import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleHolder;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.FnrOgBedrift;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.AuditerbarEntitet;
 import no.nav.tag.tiltaksgjennomforing.oppfolging.Oppfolging;
@@ -112,7 +109,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
@@ -122,7 +118,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static no.nav.tag.tiltaksgjennomforing.avtale.ForkortetGrunn.AVSLUTTET_I_ARENA;
-import static no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggle.NY_INKLUDERINGSTILSKUDD;
 import static no.nav.tag.tiltaksgjennomforing.utils.Utils.fikseLøpenumre;
 import static no.nav.tag.tiltaksgjennomforing.utils.Utils.sjekkAtIkkeNull;
 
@@ -597,7 +592,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         utforEndring(null);
     }
 
-    private <T> void utforEndring(T event) {
+    <T> void utforEndring(T event) {
         setStatus(Status.fra(this));
         this.gjeldendeTilskuddsperiode = TilskuddPeriode.utledGjeldendeTilskuddsperiode(this).tilskuddPeriode();
         this.sistEndret = Now.instant();
@@ -605,6 +600,12 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         if (event != null) {
             registerEvent(event);
         }
+    }
+
+    AvtaleInnhold nyGodkjentVersjon(AvtaleInnholdType innholdType) {
+        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(innholdType);
+        gjeldendeInnhold.setIkrafttredelsestidspunkt(Now.instant());
+        return gjeldendeInnhold;
     }
 
     public void sjekkSistEndret(Instant sistEndret) {
@@ -1044,38 +1045,12 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
 
     void reaktiverTilskuddsperiodeOgSendTilbakeTilBeslutter() {
         sjekkAtIkkeAvtaleErAnnullert();
-
-        var tilskuddPeriodeSomErAvslatt = tilskuddPeriode.stream()
-            .filter(TilskuddPeriode::isAktiv)
-            .filter(t -> t.getStatus() == TilskuddPeriodeStatus.AVSLÅTT)
-            .toList();
-
-        if (tilskuddPeriodeSomErAvslatt.isEmpty()) {
-            return;
+        if (beregningStrategi().reaktiverAvslatteTilskuddsperioder()) {
+            utforEndring();
         }
-
-        if (tiltakstype.isInkluderingstilskudd()) {
-            var rettede = gjeldendeInnhold.getInkluderingstilskuddsutgift().stream()
-                .filter(utgift -> tilskuddPeriodeSomErAvslatt.contains(utgift.getTilskuddperiode()))
-                .map(utgift -> {
-                    TilskuddPeriode nyTp = utgift.getTilskuddperiode().deaktiverOgLagNyUbehandlet();
-                    utgift.setTilskuddperiode(nyTp);
-                    return nyTp;
-                })
-                .toList();
-            tilskuddPeriode.addAll(rettede);
-        } else {
-            var rettede = tilskuddPeriodeSomErAvslatt
-                .stream()
-                .map(TilskuddPeriode::deaktiverOgLagNyUbehandlet)
-                .toList();
-            tilskuddPeriode.addAll(rettede);
-        }
-
-        utforEndring();
     }
 
-    private void sjekkAtIkkeAvtaleErAnnullert() {
+    void sjekkAtIkkeAvtaleErAnnullert() {
         if (Status.ANNULLERT.equals(status)) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_ANNULLERT_AVTALE);
         }
@@ -1354,7 +1329,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         throw new FeilkodeException(Feilkode.KAN_IKKE_REBEREGNE);
     }
 
-    private void krevEnAvTiltakstyper(Tiltakstype... tiltakstyper) {
+    void krevEnAvTiltakstyper(Tiltakstype... tiltakstyper) {
         if (Stream.of(tiltakstyper).noneMatch(t -> t == tiltakstype)) {
             throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_FEIL_TILTAKSTYPE);
         }
@@ -1455,126 +1430,8 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         utforEndring(new MålEndret(this, utførtAv));
     }
 
-    @Deprecated(since = "Bruk nye metoder for å legge til, redigere eller slette utgifter")
-    public void endreInkluderingstilskudd(EndreInkluderingstilskuddDTO endreInkluderingstilskudd, NavIdent utførtAv) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
-
-        Boolean nyInkluderingstilskudd = FeatureToggleHolder.get().isEnabled(NY_INKLUDERINGSTILSKUDD);
-        if (nyInkluderingstilskudd) {
-            throw new UnsupportedOperationException("Bruk nye metoder for å legge til, redigere eller slette utgifter");
-        }
-        if (!erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
-        }
-        if (endreInkluderingstilskudd.erTom()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
-        }
-        if (endreInkluderingstilskudd.harMangler(false)) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_MANGLER_DATA);
-        }
-        if (endreInkluderingstilskudd.overskriderMaksbelop(this)) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
-        }
-        // Sjekk at det er like mange utgifter på forrige versjon som det er id'er i request. Hvis ikke er ikke frontend i sync
-        if (!endreInkluderingstilskudd.harAlleTidligereUtgifter(getGjeldendeInnhold().getInkluderingstilskuddsutgift())) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
-        }
-        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
-
-        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter = endreInkluderingstilskudd.getInkluderingstilskuddsutgift()
-            .stream()
-            .filter(e -> e.id() == null)
-            .map(Inkluderingstilskuddsutgift::new)
-            .toList();
-
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().addAll(nyeInkluderingstilskuddsutgifter);
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().forEach(i -> i.setAvtaleInnhold(getGjeldendeInnhold()));
-        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-        utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-    }
-
-    public void leggeTilInkluderingstilskudd(
-        List<Inkluderingstilskuddsutgift> nyeInkluderingstilskuddsutgifter,
-        NavIdent utførtAv
-    ) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
-
-        if (!erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
-        }
-        if (nyeInkluderingstilskuddsutgifter.isEmpty()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
-        }
-
-        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().addAll(nyeInkluderingstilskuddsutgifter);
-        getGjeldendeInnhold().getInkluderingstilskuddsutgift().forEach(i -> i.setAvtaleInnhold(getGjeldendeInnhold()));
-        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-        List<TilskuddPeriode> nyeTilskuddsperioder = beregningStrategi().genererTilskuddsperioder(
-            GenererTilskuddsperioder.fra(nyeInkluderingstilskuddsutgifter)
-        );
-        tilskuddPeriode.addAll(nyeTilskuddsperioder);
-        if (gjeldendeInnhold.overskriderInkluderingstilskuddMaksbelop()) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_SUM_FOR_HØY);
-        }
-        utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-    }
-
-    public void sletteInkluderingstilskudd(
-        List<Inkluderingstilskuddsutgift> utgifterSomSkalSlettes,
-        NavIdent utførtAv
-    ) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        krevEnAvTiltakstyper(Tiltakstype.INKLUDERINGSTILSKUDD);
-
-        if (!erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_IKKE_INNGAATT_AVTALE);
-        }
-        if (utgifterSomSkalSlettes.isEmpty()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_ENDRE_INKLUDERINGSTILSKUDD_TOM_LISTE);
-        }
-
-        List<TilskuddPeriode> fjernedePerioder = utledPerioderSomKanSlettes(utgifterSomSkalSlettes);
-        fjernedePerioder.forEach(tp -> {
-            tilskuddPeriode.remove(tp);
-            if (tp.getStatus().erGodkjent()) {
-                tp.annuller();
-            } else if (tp.getStatus().erUbehandlet()) {
-                tp.setAktiv(false);
-                tp.slett();
-            } else {
-                tp.setAktiv(false);
-            }
-            tilskuddPeriode.add(tp);
-        });
-
-        gjeldendeInnhold = getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_INKLUDERINGSTILSKUDD);
-        gjeldendeInnhold.getInkluderingstilskuddsutgift().removeIf(utgift -> fjernedePerioder.contains(utgift.getTilskuddperiode()));
-        getGjeldendeInnhold().setIkrafttredelsestidspunkt(Now.instant());
-        utforEndring(new InkluderingstilskuddEndret(this, utførtAv));
-    }
-
-    private List<TilskuddPeriode> utledPerioderSomKanSlettes(List<Inkluderingstilskuddsutgift> utgifter) {
-        List<TilskuddPeriode> fjernedePerioder = utgifter.stream()
-            .map(Inkluderingstilskuddsutgift::getTilskuddperiode)
-            .filter(Objects::nonNull)
-            .toList();
-
-        boolean kanAllePerioderSlettes = fjernedePerioder.stream()
-            .allMatch(ts ->
-                ts.getStatus().erUbehandletEllerGodkjentEllerAvslatt() &&
-                !ts.erRefusjonGodkjent() &&
-                !ts.erUtbetalt() &&
-                !ts.erUtetalingFailet()
-            );
-
-        if (fjernedePerioder.isEmpty() || !kanAllePerioderSlettes) {
-            throw new FeilkodeException(Feilkode.INKLUDERINGSTILSKUDD_KAN_IKKE_SLETTE_UTGIFT);
-        }
-
-        return fjernedePerioder;
+    public InkluderingstilskuddAvtaleFasade somInkluderingstilskudd() {
+        return new InkluderingstilskuddAvtaleFasade(this);
     }
 
     public void endreOmMentor(EndreOmMentor endreOmMentor, NavIdent utførtAv) {
@@ -1659,7 +1516,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
             .anyMatch(innhold -> innhold.getInnholdType() == AvtaleInnholdType.ENDRET_AV_ARENA);
     }
 
-    private BeregningStrategy beregningStrategi() {
+    BeregningStrategy beregningStrategi() {
         return BeregningStrategy.create(this);
     }
 

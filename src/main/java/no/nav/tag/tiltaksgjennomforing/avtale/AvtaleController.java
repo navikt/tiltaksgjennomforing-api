@@ -11,6 +11,7 @@ import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreInkluderingstilskuddDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.InkluderingstilskuddsutgiftDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.exceptions.Feilkode;
 import no.nav.tag.tiltaksgjennomforing.exceptions.FeilkodeException;
@@ -597,7 +598,7 @@ public class AvtaleController {
 
     @PostMapping("/{avtaleId}/inkluderingstilskuddutgift")
     @Transactional
-    public void leggeTilInkluderingstilskuddUtgift(
+    public void leggeTilInkluderingstilskudd(
         @PathVariable("avtaleId") UUID avtaleId,
         @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
         @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
@@ -611,9 +612,25 @@ public class AvtaleController {
         avtaleRepository.save(avtale);
     }
 
+    @PutMapping("/{avtaleId}/inkluderingstilskuddutgift")
+    @Transactional
+    public void redigerInkluderingstilskudd(
+        @PathVariable("avtaleId") UUID avtaleId,
+        @RequestBody InkluderingstilskuddsutgiftDTO inkluderingstilskuddsutgiftDTO,
+        @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret
+    ) {
+        Veileder veileder = innloggingService.hentVeileder();
+        Avtale avtale = avtaleRepository.findById(avtaleId)
+            .map(this::sjekkSkrivebeskyttelse)
+            .map(sjekkeSistEndret(sistEndret))
+            .orElseThrow(RessursFinnesIkkeException::new);
+        veileder.redigerInkluderingstilskudd(inkluderingstilskuddsutgiftDTO, avtale);
+        avtaleRepository.save(avtale);
+    }
+
     @DeleteMapping("/{avtaleId}/inkluderingstilskuddutgift")
     @Transactional
-    public void slettInkluderingstilskuddUtgift(
+    public void slettInkluderingstilskudd(
         @PathVariable("avtaleId") UUID avtaleId,
         @RequestBody EndreInkluderingstilskuddDTO endreInkluderingstilskudd,
         @RequestHeader(HttpHeaders.IF_UNMODIFIED_SINCE) Instant sistEndret

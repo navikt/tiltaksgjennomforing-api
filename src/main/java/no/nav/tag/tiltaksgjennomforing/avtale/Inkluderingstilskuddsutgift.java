@@ -71,7 +71,11 @@ public class Inkluderingstilskuddsutgift {
         genererTilskuddsperiodeData = new GenererTilskuddsperiodeData(dto.startdato(), dto.sluttdato());
     }
 
+    public static Inkluderingstilskuddsutgift map(InkluderingstilskuddsutgiftDTO dto) {
+        return new Inkluderingstilskuddsutgift(dto);
+    }
+
     public static List<Inkluderingstilskuddsutgift> map(List<InkluderingstilskuddsutgiftDTO> dto) {
-        return dto.stream().map(Inkluderingstilskuddsutgift::new).toList();
+        return dto.stream().map(Inkluderingstilskuddsutgift::map).toList();
     }
 }
