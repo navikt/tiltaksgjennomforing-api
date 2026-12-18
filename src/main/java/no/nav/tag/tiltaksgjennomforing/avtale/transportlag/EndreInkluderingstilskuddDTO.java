@@ -5,7 +5,6 @@ import lombok.Setter;
 import no.nav.tag.tiltaksgjennomforing.avtale.Avtale;
 import no.nav.tag.tiltaksgjennomforing.avtale.InkluderingstilskuddAvtaleInnholdStrategy;
 import no.nav.tag.tiltaksgjennomforing.avtale.Inkluderingstilskuddsutgift;
-import no.nav.tag.tiltaksgjennomforing.utils.Utils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,18 +23,7 @@ public class EndreInkluderingstilskuddDTO {
     }
 
     public boolean harMangler(boolean toggle) {
-        if (toggle) {
-            return inkluderingstilskuddsutgift.stream()
-                .anyMatch(i -> Utils.erNoenTomme(
-                    i.navn(),
-                    i.beskrivelse(),
-                    i.beløp(),
-                    i.type(),
-                    i.startdato(),
-                    i.sluttdato()
-                ));
-        }
-        return inkluderingstilskuddsutgift.stream().anyMatch(i -> Utils.erNoenTomme(i.beløp(), i.type()));
+        return inkluderingstilskuddsutgift.stream().anyMatch(dto -> dto.harMangler(toggle));
     }
 
     public boolean harAlleTidligereUtgifter(List<Inkluderingstilskuddsutgift> utgifter) {

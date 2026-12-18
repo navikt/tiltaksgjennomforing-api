@@ -115,6 +115,26 @@ public abstract class BeregningStrategy {
         }
     }
 
+    public boolean reaktiverAvslatteTilskuddsperioder() {
+        List<TilskuddPeriode> tilskuddPeriodeSomErAvslatt = finnAktiveAvslatteTilskuddsperioder();
+        if (tilskuddPeriodeSomErAvslatt.isEmpty()) {
+            return false;
+        }
+        List<TilskuddPeriode> rettede = tilskuddPeriodeSomErAvslatt
+            .stream()
+            .map(TilskuddPeriode::deaktiverOgLagNyUbehandlet)
+            .toList();
+        avtale.getTilskuddPeriode().addAll(rettede);
+        return true;
+    }
+
+    protected List<TilskuddPeriode> finnAktiveAvslatteTilskuddsperioder() {
+        return avtale.getTilskuddPeriode().stream()
+            .filter(TilskuddPeriode::isAktiv)
+            .filter(t -> t.getStatus() == TilskuddPeriodeStatus.AVSLÅTT)
+            .toList();
+    }
+
     public Integer getBeløpForPeriode(AvtaleInnhold avtaleInnhold, Periode periode) {
         return 0;
     }
