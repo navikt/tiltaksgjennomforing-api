@@ -396,6 +396,7 @@ public class AvtaleController {
 
     @PostMapping("/opprett-som-arbeidsgiver")
     @Transactional
+    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.ALLE)
     public ResponseEntity<?> opprettAvtaleSomArbeidsgiver(@RequestBody OpprettAvtale opprettAvtale) {
         sjekkSkrivebeskyttelse(opprettAvtale.getTiltakstype());
 
@@ -458,7 +459,7 @@ public class AvtaleController {
 
     @PostMapping
     @Transactional
-    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.FEIL)
+    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.ALLE)
     public ResponseEntity<?> opprettAvtaleSomVeileder(@RequestBody OpprettAvtale opprettAvtale) {
         sjekkSkrivebeskyttelse(opprettAvtale.getTiltakstype());
 
@@ -477,7 +478,7 @@ public class AvtaleController {
         return ResponseEntity.created(uri).build();
     }
 
-    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.FEIL)
+    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.ALLE)
     @PostMapping("/opprett-mentor-avtale")
     @Transactional
     public ResponseEntity<?> opprettMentorAvtale(@RequestBody OpprettMentorAvtale opprettMentorAvtale) {
