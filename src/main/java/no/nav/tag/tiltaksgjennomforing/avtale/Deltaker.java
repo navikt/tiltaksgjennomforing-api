@@ -64,9 +64,9 @@ public class Deltaker extends Avtalepart<Fnr> {
             .mentorFnr(null)
             .gjeldendeInnhold(maskerFelterForAvtalepart(avtale.tiltakstype(), avtale.gjeldendeInnhold()))
             .gjeldendeTilskuddsperiode(Optional.ofNullable(avtale.gjeldendeTilskuddsperiode())
-                .map(Deltaker::utenUtgiftsdetaljer)
+                .map(TilskuddPeriodeDTO::utenBelopOgNavTilknytning)
                 .orElse(null))
-            .tilskuddPeriode(avtale.tilskuddPeriode().stream().map(Deltaker::utenUtgiftsdetaljer).toList())
+            .tilskuddPeriode(avtale.tilskuddPeriode().stream().map(TilskuddPeriodeDTO::utenBelopOgNavTilknytning).toList())
             .build();
     }
 
@@ -92,10 +92,6 @@ public class Deltaker extends Avtalepart<Fnr> {
             .sumLonnstilskudd(null)
             .tilskuddstrinn(List.of())
             .build();
-    }
-
-    private static TilskuddPeriodeDTO utenUtgiftsdetaljer(TilskuddPeriodeDTO periode) {
-        return periode.toBuilder().beløp(null).enhetsnavn(null).enhet(null).build();
     }
 
     @Override
