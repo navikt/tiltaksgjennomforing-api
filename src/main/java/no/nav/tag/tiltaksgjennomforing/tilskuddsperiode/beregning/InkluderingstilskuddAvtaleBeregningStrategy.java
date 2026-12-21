@@ -84,6 +84,24 @@ public class InkluderingstilskuddAvtaleBeregningStrategy extends BeregningStrate
     }
 
     @Override
+    public boolean reaktiverAvslatteTilskuddsperioder() {
+        List<TilskuddPeriode> tilskuddPeriodeSomErAvslatt = finnAktiveAvslatteTilskuddsperioder();
+        if (tilskuddPeriodeSomErAvslatt.isEmpty()) {
+            return false;
+        }
+        List<TilskuddPeriode> rettede = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().stream()
+            .filter(utgift -> tilskuddPeriodeSomErAvslatt.contains(utgift.getTilskuddperiode()))
+            .map(utgift -> {
+                TilskuddPeriode nyTp = utgift.getTilskuddperiode().deaktiverOgLagNyUbehandlet();
+                utgift.setTilskuddperiode(nyTp);
+                return nyTp;
+            })
+            .toList();
+        avtale.getTilskuddPeriode().addAll(rettede);
+        return true;
+    }
+
+    @Override
     public List<TilskuddPeriode> genererNyeTilskuddsperioder() {
         if (avtale.erAvtaleInngått()) {
             return avtale.getTilskuddPeriode().stream().toList();

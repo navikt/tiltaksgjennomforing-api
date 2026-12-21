@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -128,6 +129,7 @@ public class AvtaleInnhold {
     // Inkluderingstilskudd
     @OneToMany(mappedBy = "avtaleInnhold", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
+    @OrderBy("tidspunktLagtTil ASC, navn ASC, type ASC, beløp DESC")
     private List<Inkluderingstilskuddsutgift> inkluderingstilskuddsutgift = new ArrayList<>();
     private String inkluderingstilskuddBegrunnelse;
 
@@ -258,5 +260,13 @@ public class AvtaleInnhold {
         setMentorAntallTimer(endreOmMentor.getMentorAntallTimer());
         setMentorTimelonn(endreOmMentor.getMentorTimelonn());
         setMentorOppgaver(endreOmMentor.getMentorOppgaver());
+    }
+
+    public boolean overskriderInkluderingstilskuddMaksbelop() {
+        int belop = inkluderingstilskuddsutgift.stream()
+            .map(Inkluderingstilskuddsutgift::getBeløp)
+            .reduce(0, Integer::sum);
+
+        return belop > InkluderingstilskuddAvtaleInnholdStrategy.getInkluderingstilskuddSats(avtale.getGjeldendeInnhold().getSluttDato());
     }
 }
