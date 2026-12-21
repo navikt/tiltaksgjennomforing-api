@@ -14,7 +14,9 @@ import lombok.Data;
 import lombok.ToString;
 import lombok.experimental.FieldNameConstants;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.InkluderingstilskuddsutgiftDTO;
+import no.nav.tag.tiltaksgjennomforing.utils.Now;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +34,8 @@ public class Inkluderingstilskuddsutgift {
     private String beskrivelse;
     @Enumerated(EnumType.STRING)
     private InkluderingstilskuddsutgiftType type;
+    @ToString.Exclude
+    private Instant tidspunktLagtTil = Now.instant();
     @ManyToOne
     @JoinColumn(name = "avtale_innhold_id")
     @ToString.Exclude
@@ -56,6 +60,7 @@ public class Inkluderingstilskuddsutgift {
         beløp = utgift.beløp;
         beskrivelse = utgift.beskrivelse;
         type = utgift.type;
+        tidspunktLagtTil = utgift.tidspunktLagtTil != null ? utgift.tidspunktLagtTil : Now.instant();
         tilskuddperiode = utgift.tilskuddperiode;
         genererTilskuddsperiodeData = Optional.ofNullable(utgift.tilskuddperiode).map(tp ->
             new GenererTilskuddsperiodeData(tp.getStartDato(), tp.getSluttDato())

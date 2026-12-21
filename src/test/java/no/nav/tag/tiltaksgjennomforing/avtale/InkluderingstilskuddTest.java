@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -503,6 +504,35 @@ public class InkluderingstilskuddTest {
 
         assertThat(avtale.getGjeldendeInnhold().getInnholdType()).isEqualTo(AvtaleInnholdType.LEGG_TIL_INKLUDERINGSTILSKUDD);
         assertThat(avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift()).hasSize(4);
+    }
+
+    @Test
+    public void endreInkluderingstilskudd_beholder_tidspunktLagtTil_for_eksisterende_utgifter() {
+        Avtale avtale = godkjentInkluderingstilskuddAvtale();
+        Veileder veileder = TestData.enVeileder(avtale);
+        List<Inkluderingstilskuddsutgift> eksisterendeUtgifter = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
+        List<Instant> opprinneligeTidspunkt = eksisterendeUtgifter.stream().map(Inkluderingstilskuddsutgift::getTidspunktLagtTil).toList();
+        List<List<Object>> opprinneligeBeløpOgTyper = eksisterendeUtgifter.stream()
+            .map(utgift -> List.<Object>of(utgift.getBeløp(), utgift.getType()))
+            .toList();
+
+        InkluderingstilskuddsutgiftDTO nyUtgiftDto = TestData.enInkluderingstilskuddsutgiftDto(
+            1000,
+            InkluderingstilskuddsutgiftType.TILTAKSPLASS
+        );
+        Now.fixedDate(LocalDate.of(2027, 1, 2));
+        Instant nyttTidspunkt = Now.instant();
+        veileder.endreInkluderingstilskudd(nyUtgiftDto, avtale);
+
+        List<Inkluderingstilskuddsutgift> utgifterEtterEndring = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
+        assertThat(utgifterEtterEndring).hasSize(4);
+        assertThat(utgifterEtterEndring.subList(0, 3))
+            .extracting(utgift -> List.<Object>of(utgift.getBeløp(), utgift.getType()))
+            .containsExactlyElementsOf(opprinneligeBeløpOgTyper);
+        assertThat(utgifterEtterEndring.subList(0, 3))
+            .extracting(Inkluderingstilskuddsutgift::getTidspunktLagtTil)
+            .containsExactlyElementsOf(opprinneligeTidspunkt);
+        assertThat(utgifterEtterEndring.get(3).getTidspunktLagtTil()).isEqualTo(nyttTidspunkt);
     }
 
     @Test

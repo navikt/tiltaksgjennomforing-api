@@ -5,6 +5,7 @@ import jakarta.persistence.EntityManager;
 import no.nav.tag.tiltaksgjennomforing.Miljø;
 import no.nav.tag.tiltaksgjennomforing.avtale.events.GodkjenningerOpphevetAvVeileder;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.EndreAvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.InkluderingstilskuddsutgiftDTO;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.MaalDTO;
 import no.nav.tag.tiltaksgjennomforing.datadeling.AvtaleMeldingEntitetRepository;
 import no.nav.tag.tiltaksgjennomforing.datavarehus.DvhMeldingEntitetRepository;
@@ -27,8 +28,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -38,6 +41,7 @@ import static no.nav.tag.tiltaksgjennomforing.avtale.TestData.ENHET_OPPFØLGING;
 import static no.nav.tag.tiltaksgjennomforing.avtale.TestData.enMidlertidigLønnstilskuddsAvtaleMedStartOgSluttGodkjentAvAlleParter;
 import static no.nav.tag.tiltaksgjennomforing.avtale.Tiltakstype.ARBEIDSTRENING;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -96,6 +100,68 @@ public class AvtaleRepositoryTest {
 
         Optional<Avtale> avtaleOptional = avtaleRepository.findById(lagretAvtale.getId());
         assertThat(avtaleOptional).isPresent();
+    }
+
+    @Test
+    public void inkluderingstilskuddsutgifter_sorteres_deterministisk_ved_lagring_og_redigering() {
+        Now.fixedDate(LocalDate.of(2027, 1, 2));
+        try {
+            Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+            List<Inkluderingstilskuddsutgift> utgifterVedOpprettelse = avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
+            utgifterVedOpprettelse.get(0).setTidspunktLagtTil(Instant.parse("2027-01-02T12:00:00Z"));
+            utgifterVedOpprettelse.get(0).setNavn("Beta");
+            utgifterVedOpprettelse.get(0).setType(InkluderingstilskuddsutgiftType.PROGRAMVARE);
+            utgifterVedOpprettelse.get(0).setBeløp(1000);
+            utgifterVedOpprettelse.get(1).setTidspunktLagtTil(Instant.parse("2027-01-02T10:00:00Z"));
+            utgifterVedOpprettelse.get(1).setNavn("Alpha");
+            utgifterVedOpprettelse.get(1).setType(InkluderingstilskuddsutgiftType.OPPLÆRING);
+            utgifterVedOpprettelse.get(1).setBeløp(2000);
+            utgifterVedOpprettelse.get(2).setTidspunktLagtTil(Instant.parse("2027-01-02T10:00:00Z"));
+            utgifterVedOpprettelse.get(2).setNavn("Alpha");
+            utgifterVedOpprettelse.get(2).setType(InkluderingstilskuddsutgiftType.OPPLÆRING);
+            utgifterVedOpprettelse.get(2).setBeløp(5000);
+            avtaleRepository.save(avtale);
+
+            Avtale hentetAvtale = avtaleRepository.findById(avtale.getId()).orElseThrow();
+            List<Inkluderingstilskuddsutgift> opprinneligeUtgifter = hentetAvtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
+            assertThat(opprinneligeUtgifter)
+                .extracting(Inkluderingstilskuddsutgift::getNavn, Inkluderingstilskuddsutgift::getType, Inkluderingstilskuddsutgift::getBeløp)
+                .containsExactly(
+                    tuple("Alpha", InkluderingstilskuddsutgiftType.OPPLÆRING, 5000),
+                    tuple("Alpha", InkluderingstilskuddsutgiftType.OPPLÆRING, 2000),
+                    tuple("Beta", InkluderingstilskuddsutgiftType.PROGRAMVARE, 1000)
+                );
+
+            EndreAvtaleDTO endring = TestData.endringPåAlleInkluderingstilskuddFelter();
+            List<InkluderingstilskuddsutgiftDTO> utgifterVedEndring = new ArrayList<>(
+                InkluderingstilskuddsutgiftDTO.map(opprinneligeUtgifter)
+            );
+            utgifterVedEndring.add(new InkluderingstilskuddsutgiftDTO(
+                null,
+                "Alpha",
+                3000,
+                "Beskrivelse",
+                InkluderingstilskuddsutgiftType.UTSTYR,
+                null,
+                null
+            ));
+            endring.setInkluderingstilskuddsutgift(utgifterVedEndring);
+
+            hentetAvtale.endreAvtale(endring, Avtalerolle.VEILEDER);
+            avtaleRepository.save(hentetAvtale);
+
+            Avtale avtaleEtterRedigering = avtaleRepository.findById(avtale.getId()).orElseThrow();
+            assertThat(avtaleEtterRedigering.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
+                .extracting(Inkluderingstilskuddsutgift::getNavn, Inkluderingstilskuddsutgift::getType, Inkluderingstilskuddsutgift::getBeløp)
+                .containsExactly(
+                    tuple("Alpha", InkluderingstilskuddsutgiftType.OPPLÆRING, 5000),
+                    tuple("Alpha", InkluderingstilskuddsutgiftType.OPPLÆRING, 2000),
+                    tuple("Alpha", InkluderingstilskuddsutgiftType.UTSTYR, 3000),
+                    tuple("Beta", InkluderingstilskuddsutgiftType.PROGRAMVARE, 1000)
+                );
+        } finally {
+            Now.resetClock();
+        }
     }
 
     @Test
