@@ -26,6 +26,7 @@ import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -103,6 +104,7 @@ public class AvtaleRepositoryTest {
     }
 
     @Test
+    @Transactional
     public void inkluderingstilskuddsutgifter_sorteres_deterministisk_ved_lagring_og_redigering() {
         Now.fixedDate(LocalDate.of(2027, 1, 2));
         try {
@@ -121,6 +123,8 @@ public class AvtaleRepositoryTest {
             utgifterVedOpprettelse.get(2).setType(InkluderingstilskuddsutgiftType.OPPLÆRING);
             utgifterVedOpprettelse.get(2).setBeløp(5000);
             avtaleRepository.save(avtale);
+            entityManager.flush();
+            entityManager.clear();
 
             Avtale hentetAvtale = avtaleRepository.findById(avtale.getId()).orElseThrow();
             List<Inkluderingstilskuddsutgift> opprinneligeUtgifter = hentetAvtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift();
@@ -149,6 +153,8 @@ public class AvtaleRepositoryTest {
 
             hentetAvtale.endreAvtale(endring, Avtalerolle.VEILEDER);
             avtaleRepository.save(hentetAvtale);
+            entityManager.flush();
+            entityManager.clear();
 
             Avtale avtaleEtterRedigering = avtaleRepository.findById(avtale.getId()).orElseThrow();
             assertThat(avtaleEtterRedigering.getGjeldendeInnhold().getInkluderingstilskuddsutgift())
