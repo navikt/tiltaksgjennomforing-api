@@ -18,11 +18,9 @@ import no.nav.tag.tiltaksgjennomforing.oppfolging.Oppfolging;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
-import java.util.SortedSet;
-import java.util.TreeSet;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import static java.util.Optional.ofNullable;
 
@@ -49,7 +47,7 @@ public record AvtaleDTO(
     Status status,
     boolean godkjentForEtterregistrering,
     InnsatsgruppeDTO innsatsgruppe,
-    SortedSet<TilskuddPeriodeDTO> tilskuddPeriode,
+    List<TilskuddPeriodeDTO> tilskuddPeriode,
     boolean feilregistrert,
     @Deprecated
     LocalDate kreverOppfolgingFom,
@@ -91,7 +89,7 @@ public record AvtaleDTO(
             avtale.getTilskuddPeriode()
                 .stream()
                 .map(TilskuddPeriodeDTO::new)
-                .collect(Collectors.toCollection(TreeSet::new)),
+                .toList(),
             avtale.isFeilregistrert(),
             avtale.getKreverOppfolgingFom(),
             avtale.getOppfolgingVarselSendt(),
@@ -230,13 +228,15 @@ public record AvtaleDTO(
             .enhetsnavnGeografisk(null)
             .enhetOppfolging(null)
             .enhetsnavnOppfolging(null)
-            .tilskuddPeriode(this.tilskuddPeriode().stream()
-                .map(TilskuddPeriodeDTO::utenNavTilknytning)
-                .collect(Collectors.toCollection(TreeSet::new))
+            .tilskuddPeriode(
+                this.tilskuddPeriode().stream()
+                    .map(TilskuddPeriodeDTO::utenNavTilknytning)
+                    .toList()
             )
-            .gjeldendeTilskuddsperiode(ofNullable(this.gjeldendeTilskuddsperiode())
-                .map(TilskuddPeriodeDTO::utenNavTilknytning
-                ).orElse(null)
+            .gjeldendeTilskuddsperiode(
+                ofNullable(this.gjeldendeTilskuddsperiode())
+                    .map(TilskuddPeriodeDTO::utenNavTilknytning)
+                    .orElse(null)
             )
             .gjeldendeInnhold(this.gjeldendeInnhold().utenNavTilknytning())
             .build();
