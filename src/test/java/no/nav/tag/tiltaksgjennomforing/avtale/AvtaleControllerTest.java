@@ -8,6 +8,8 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.abac.TilgangskontrollService;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.altinntilgangsstyring.AltinnTilgangerDto;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.TilskuddstrinnDTO;
 import no.nav.tag.tiltaksgjennomforing.brev.PostutsendelseService;
 import no.nav.tag.tiltaksgjennomforing.enhet.Innsatsgruppe;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
@@ -48,8 +50,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -84,6 +90,8 @@ public class AvtaleControllerTest {
     Norg2Client norg2Client;
     @Autowired
     private AvtaleController avtaleController;
+    @Autowired
+    private ObjectMapper objectMapper;
     @MockitoBean
     private AvtaleRepository avtaleRepository;
     @MockitoBean
@@ -626,16 +634,215 @@ public class AvtaleControllerTest {
     }
 
     @Test
-    public void viser_ikke_navenheter_til_arbeidsgiver() {
-        Avtale avtale = enArbeidstreningAvtale();
-        var arbeidsgiver = TestData.enArbeidsgiver(avtale);
-        værInnloggetSom(arbeidsgiver);
+    public void arbeidsgiver_ser_navn_og_arbeidsoppgaver_men_ikke_nav_enheter_paa_ufordelt_avtale() {
+        Avtale avtale = TestData.enArbeidstreningAvtaleOpprettetAvArbeidsgiverOgErUfordelt();
+        fyllInnNavEnheter(avtale);
+        avtale.getGjeldendeInnhold().setDeltakerFornavn("Testdeltaker");
+        avtale.getGjeldendeInnhold().setArbeidsoppgaver("Sortere varer");
+        værInnloggetSom(TestData.enArbeidsgiver(avtale));
         when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
-        AvtaleDTO hentetAvtale = avtaleController.hent(avtale.getId(), Avtalerolle.VEILEDER, null);
-        assertThat(hentetAvtale.enhetGeografisk()).isNull();
-        assertThat(hentetAvtale.enhetOppfolging()).isNull();
+
+        JsonNode svar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.ARBEIDSGIVER, null));
+
+        assertUtenNavEnheter(svar);
+        assertThat(svar.hasNonNull("gjeldendeTilskuddsperiode")).isFalse();
+        assertThat(svar.path("gjeldendeInnhold").path("deltakerFornavn").asString()).isEqualTo("Testdeltaker");
+        assertThat(svar.path("gjeldendeInnhold").path("arbeidsoppgaver").asString()).isEqualTo("Sortere varer");
     }
 
+    @Test
+    public void arbeidsgiver_ser_ikke_nav_enheter_i_tilskuddsperioder_etter_overtakelse() {
+        Avtale avtale = TestData.enAvtaleOpprettetAvArbeidsgiver(Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD);
+        avtale.overtaAvtale(enNavIdent());
+        fyllInnNavEnheter(avtale);
+        var periode = new TilskuddPeriode(1000, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31));
+        periode.setAvtale(avtale);
+        periode.setLøpenummer(1);
+        periode.setEnhet("0304");
+        periode.setEnhetsnavn("Nav kostnadssted");
+        avtale.getTilskuddPeriode().add(periode);
+        var periodeMedAnnenEnhet = new TilskuddPeriode(1000, periode.getStartDato(), periode.getSluttDato());
+        periodeMedAnnenEnhet.setAvtale(avtale);
+        periodeMedAnnenEnhet.setLøpenummer(1);
+        periodeMedAnnenEnhet.setEnhet("0303");
+        periodeMedAnnenEnhet.setEnhetsnavn("Annet kostnadssted");
+        avtale.getTilskuddPeriode().add(periodeMedAnnenEnhet);
+        avtale.setGjeldendeTilskuddsperiode(periode);
+        værInnloggetSom(TestData.enArbeidsgiver(avtale));
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+        when(avtaleRepository.findAllByBedriftNr(Set.of(avtale.getBedriftNr()), Pageable.unpaged()))
+            .thenReturn(new PageImpl<>(List.of(avtale)));
+
+        JsonNode svar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.ARBEIDSGIVER, null));
+        JsonNode minSideSvar = somJson(avtaleController.hentAlleAvtalerForMinSideArbeidsgiver(avtale.getBedriftNr()));
+
+        assertUtenNavEnheter(svar);
+        assertThat(svar.path("tilskuddPeriode").valueStream().map(it -> it.path("id").asString()).toList())
+            .containsExactly(periodeMedAnnenEnhet.getId().toString(), periode.getId().toString());
+        assertThat(svar.path("gjeldendeTilskuddsperiode").path("id").asString()).isEqualTo(periode.getId().toString());
+        assertThat(svar.path("tilskuddPeriode").valueStream().toList()).allSatisfy(AvtaleControllerTest::assertUtenPeriodeenhet);
+        assertUtenPeriodeenhet(svar.path("gjeldendeTilskuddsperiode"));
+        assertThat(minSideSvar.size()).isEqualTo(1);
+        assertThat(minSideSvar.path(0)).isEqualTo(svar);
+    }
+
+    private static void assertUtenPeriodeenhet(JsonNode periode) {
+        assertThat(periode.path("enhet").isNull()).isTrue();
+        assertThat(periode.path("enhetsnavn").isNull()).isTrue();
+    }
+
+    @Test
+    public void historikken_skjuler_kostnadssted_for_arbeidsgiver_men_ikke_for_veileder() {
+        Avtale avtale = enArbeidstreningAvtale();
+        fyllInnNavEnheter(avtale);
+        var versjon = avtale.getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_KONTAKTINFO);
+        ReflectionTestUtils.setField(avtale, "avtaleversjoner", List.of(versjon));
+        var arbeidsgiver = TestData.enArbeidsgiver(avtale);
+        var veileder = TestData.enVeileder(avtale);
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+        when(innloggingService.hentAvtalepart(Avtalerolle.ARBEIDSGIVER)).thenReturn(arbeidsgiver);
+        when(innloggingService.hentAvtalepart(Avtalerolle.VEILEDER)).thenReturn(veileder);
+
+        JsonNode arbeidsgiversvar = somJson(avtaleController.hentVersjoner(avtale.getId(), Avtalerolle.ARBEIDSGIVER));
+        JsonNode veiledersvar = somJson(avtaleController.hentVersjoner(avtale.getId(), Avtalerolle.VEILEDER));
+
+        assertThat(arbeidsgiversvar.size()).isEqualTo(1);
+        assertUtenKostnadssted(arbeidsgiversvar.path(0));
+        assertThat(veiledersvar.size()).isEqualTo(1);
+        assertThat(veiledersvar.path(0).path("enhetKostnadssted").asString()).isEqualTo("0304");
+        assertThat(veiledersvar.path(0).path("enhetsnavnKostnadssted").asString()).isEqualTo("Nav kostnadssted");
+    }
+
+    @Test
+    public void deltaker_ser_ikke_mentorens_loenn_i_en_historisk_kontaktinfoendring() {
+        Avtale avtale = TestData.enMentorAvtale();
+        var innhold = avtale.getGjeldendeInnhold();
+        innhold.setMentorTimelonn(300);
+        innhold.setMentorValgtLonnstype(MentorValgtLonnstype.TIMELØNN);
+        innhold.setMentorValgtLonnstypeBelop(300);
+        innhold.setMentorOppgaver("Veilede deltakeren");
+        var versjon = innhold.nyGodkjentVersjon(AvtaleInnholdType.ENDRE_KONTAKTINFO);
+        ReflectionTestUtils.setField(avtale, "avtaleversjoner", List.of(innhold, versjon));
+        værInnloggetSom(TestData.enDeltaker(avtale));
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+
+        JsonNode svar = somJson(avtaleController.hentVersjoner(avtale.getId(), Avtalerolle.DELTAKER));
+
+        assertThat(svar.size()).isEqualTo(2);
+        assertThat(svar.valueStream().toList()).allSatisfy(versjonssvar -> {
+            assertThat(versjonssvar.path("mentorOppgaver").asString()).isEqualTo("Veilede deltakeren");
+            assertThat(versjonssvar.path("mentorTimelonn").isNull()).isTrue();
+            assertThat(versjonssvar.path("mentorValgtLonnstype").isNull()).isTrue();
+            assertThat(versjonssvar.path("mentorValgtLonnstypeBelop").isNull()).isTrue();
+        });
+    }
+
+    @Test
+    public void deltaker_ser_ikke_beloep_fra_tilskuddstrinn_paa_mentoravtale() {
+        Avtale avtale = TestData.enMentorAvtale();
+        var innhold = new AvtaleInnholdDTO(avtale.getGjeldendeInnhold()).toBuilder()
+            .tilskuddstrinn(List.of(new TilskuddstrinnDTO(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), 100, 5000)))
+            .build();
+
+        var maskertInnhold = TestData.enDeltaker(avtale).maskerFelterForAvtalepart(avtale.getTiltakstype(), innhold);
+
+        JsonNode tilskuddstrinn = somJson(maskertInnhold).path("tilskuddstrinn");
+        assertThat(tilskuddstrinn.isArray()).isTrue();
+        assertThat(tilskuddstrinn.size()).isZero();
+    }
+
+    @Test
+    public void deltaker_ser_ikke_tilskuddsbeloep_paa_mentoravtale() {
+        Avtale avtale = TestData.enMentorAvtaleSignertAvAlle();
+        assertThat(avtale.getTilskuddPeriode()).isNotEmpty()
+            .allSatisfy(periode -> assertThat(periode.getBeløp()).isPositive());
+        assertThat(avtale.getGjeldendeTilskuddsperiode()).isNotNull();
+        assertThat(avtale.getGjeldendeTilskuddsperiode().getBeløp()).isPositive();
+        avtale.getGjeldendeTilskuddsperiode().setEnhet("0304");
+        avtale.getGjeldendeTilskuddsperiode().setEnhetsnavn("Nav kostnadssted");
+        assertThat(avtale.getGjeldendeInnhold().getSumLonnsutgifter()).isPositive();
+        avtale.getGjeldendeInnhold().setSumLonnstilskudd(5000);
+        var veileder = TestData.enVeileder(avtale);
+        when(innloggingService.hentAvtalepart(Avtalerolle.DELTAKER)).thenReturn(TestData.enDeltaker(avtale));
+        when(innloggingService.hentAvtalepart(Avtalerolle.VEILEDER)).thenReturn(veileder);
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+
+        JsonNode svar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.DELTAKER, null));
+        JsonNode veiledersvar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.VEILEDER, null));
+
+        assertThat(svar.path("id").asString()).isEqualTo(avtale.getId().toString());
+        assertThat(svar.path("gjeldendeInnhold").path("sumLonnsutgifter").isNull()).isTrue();
+        assertThat(svar.path("gjeldendeInnhold").path("sumLonnstilskudd").isNull()).isTrue();
+        assertThat(veiledersvar.path("gjeldendeInnhold").path("sumLonnstilskudd").asInt()).isEqualTo(5000);
+        assertThat(svar.path("gjeldendeTilskuddsperiode").path("beløp").isNull()).isTrue();
+        assertThat(veiledersvar.path("gjeldendeTilskuddsperiode").path("enhet").asString()).isEqualTo("0304");
+        assertThat(veiledersvar.path("gjeldendeTilskuddsperiode").path("enhetsnavn").asString()).isEqualTo("Nav kostnadssted");
+        assertThat(svar.path("tilskuddPeriode").valueStream().toList()).isNotEmpty()
+            .allSatisfy(periode -> {
+                assertThat(periode.path("beløp").isNull()).isTrue();
+            });
+        assertThat(svar.path("tilskuddPeriode").valueStream().map(periode -> periode.path("id")).toList())
+            .containsExactlyElementsOf(veiledersvar.path("tilskuddPeriode").valueStream().map(periode -> periode.path("id")).toList());
+    }
+
+    @Test
+    public void mentor_ser_ikke_deltakerens_foedselsnummer_eller_nav_enheter() {
+        Avtale avtale = TestData.enMentorAvtaleSignert();
+        fyllInnNavEnheter(avtale);
+        avtale.getGjeldendeInnhold().setMentorTimelonn(300);
+        var versjon = avtale.getGjeldendeInnhold().nyGodkjentVersjon(AvtaleInnholdType.ENDRE_KONTAKTINFO);
+        ReflectionTestUtils.setField(avtale, "avtaleversjoner", List.of(versjon));
+        værInnloggetSom(TestData.enMentor(avtale));
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+
+        JsonNode svar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.MENTOR, null));
+        JsonNode historikk = somJson(avtaleController.hentVersjoner(avtale.getId(), Avtalerolle.MENTOR));
+
+        assertThat(svar.path("id").asString()).isEqualTo(avtale.getId().toString());
+        assertThat(svar.path("deltakerFnr").isNull()).isTrue();
+        assertUtenNavEnheter(svar);
+        assertThat(historikk.size()).isEqualTo(1);
+        assertUtenKostnadssted(historikk.path(0));
+        assertThat(historikk.path(0).path("mentorTimelonn").asInt()).isEqualTo(300);
+    }
+
+    @Test
+    public void deltaker_ser_fortsatt_maanedsloenn_paa_lonnstilskuddsavtale() {
+        Avtale avtale = TestData.enAvtaleOpprettetAvArbeidsgiver(Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD);
+        avtale.getGjeldendeInnhold().setManedslonn(30000);
+        værInnloggetSom(TestData.enDeltaker(avtale));
+        when(avtaleRepository.findById(avtale.getId())).thenReturn(Optional.of(avtale));
+
+        JsonNode svar = somJson(avtaleController.hent(avtale.getId(), Avtalerolle.DELTAKER, null));
+
+        assertThat(svar.path("gjeldendeInnhold").path("manedslonn").asInt()).isEqualTo(30000);
+    }
+
+    private JsonNode somJson(Object svar) {
+        return objectMapper.readTree(objectMapper.writeValueAsBytes(svar));
+    }
+
+    private static void fyllInnNavEnheter(Avtale avtale) {
+        avtale.setEnhetGeografisk("0301");
+        avtale.setEnhetsnavnGeografisk("Nav geografisk enhet");
+        avtale.setEnhetOppfolging("0302");
+        avtale.setEnhetsnavnOppfolging("Nav oppfølgingsenhet");
+        avtale.getGjeldendeInnhold().setEnhetKostnadssted("0304");
+        avtale.getGjeldendeInnhold().setEnhetsnavnKostnadssted("Nav kostnadssted");
+    }
+
+    private static void assertUtenNavEnheter(JsonNode svar) {
+        assertThat(svar.path("enhetGeografisk").isNull()).isTrue();
+        assertThat(svar.path("enhetsnavnGeografisk").isNull()).isTrue();
+        assertThat(svar.path("enhetOppfolging").isNull()).isTrue();
+        assertThat(svar.path("enhetsnavnOppfolging").isNull()).isTrue();
+        assertUtenKostnadssted(svar.path("gjeldendeInnhold"));
+    }
+
+    private static void assertUtenKostnadssted(JsonNode innhold) {
+        assertThat(innhold.path("enhetKostnadssted").isNull()).isTrue();
+        assertThat(innhold.path("enhetsnavnKostnadssted").isNull()).isTrue();
+    }
 
     @Test
     public void hentBedriftKontonummer_skal_returnere_nytt_bedriftKontonummer() {

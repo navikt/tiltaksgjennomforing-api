@@ -7,6 +7,7 @@ import no.nav.tag.tiltaksgjennomforing.autorisasjon.InnloggetBruker;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.Tilgang;
 import no.nav.tag.tiltaksgjennomforing.autorisasjon.altinntilgangsstyring.AltinnTilgangerDto;
 import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleDTO;
+import no.nav.tag.tiltaksgjennomforing.avtale.transportlag.AvtaleInnholdDTO;
 import no.nav.tag.tiltaksgjennomforing.enhet.Norg2Client;
 import no.nav.tag.tiltaksgjennomforing.enhet.Oppfølgingsstatus;
 import no.nav.tag.tiltaksgjennomforing.enhet.veilarb.VeilarbService;
@@ -188,10 +189,12 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
 
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtaleDTO) {
-        return avtaleDTO.toBuilder()
-            .annullertGrunn(null)
-            .innsatsgruppe(null)
-            .build();
+        return avtaleDTO.utenNavTilknytningOgAnnullertgrunn();
+    }
+
+    @Override
+    public AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO) {
+        return avtaleinnholdDTO.utenNavTilknytning();
     }
 
     private boolean harTilgangPåTiltakIBedrift(BedriftNr bedriftNr, Tiltakstype tiltakstype) {
@@ -292,11 +295,11 @@ public class Arbeidsgiver extends Avtalepart<Fnr> {
     }
 
     private void leggEnheterVedOpprettelseAvAvtale(Avtale avtale) {
-        this.hentOppfolginsenhet(avtale);
+        this.hentOppfolgingsenhet(avtale);
         super.hentGeoEnhetFraNorg2(avtale, norg2Client, persondataService);
     }
 
-    private void hentOppfolginsenhet(Avtale avtale) {
+    private void hentOppfolgingsenhet(Avtale avtale) {
         try {
             Oppfølgingsstatus status = veilarbService.hentOppfolging(avtale);
             avtale.setEnhetOppfolging(status.getOppfolgingsenhet());
