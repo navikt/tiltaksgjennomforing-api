@@ -72,16 +72,10 @@ public record TilskuddPeriodeDTO(
     }
 
     public TilskuddPeriodeDTO utenNavTilknytning() {
-        return utenNavTilknytningBuilder().build();
+        return toBuilder().enhet(null).enhetsnavn(null).build();
     }
 
-    public TilskuddPeriodeDTO utenBelopOgNavTilknytning() {
-        return utenNavTilknytningBuilder().beløp(null).build();
-    }
-
-    private TilskuddPeriodeDTOBuilder utenNavTilknytningBuilder() {
-        return this.toBuilder()
-            .enhet(null)
-            .enhetsnavn(null);
+    public TilskuddPeriodeDTO utenBelop() {
+        return toBuilder().beløp(null).build();
     }
 }

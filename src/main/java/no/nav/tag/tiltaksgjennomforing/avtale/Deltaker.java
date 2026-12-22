@@ -13,9 +13,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Predicate;
 
+import static java.util.Optional.ofNullable;
 import static no.nav.tag.tiltaksgjennomforing.autorisasjon.Avslagskode.IKKE_TILGANG_TIL_DELTAKER;
 
 
@@ -54,7 +54,9 @@ public class Deltaker extends Avtalepart<Fnr> {
         return avtaleRepository.findAllByDeltakerFnrAndFeilregistrertIsFalse(getIdentifikator(), pageable);
     }
 
-    /** For mentor-avtaler er blant annet lønnsutgifter knyttet til mentors arbeidsforhold og burde skjules for deltaker */
+    /**
+     * For mentor-avtaler er blant annet lønnsutgifter knyttet til mentors arbeidsforhold og burde skjules for deltaker
+     */
     @Override
     public AvtaleDTO maskerFelterForAvtalepart(AvtaleDTO avtale) {
         if (!avtale.tiltakstype().isMentor()) {
@@ -63,14 +65,20 @@ public class Deltaker extends Avtalepart<Fnr> {
         return avtale.toBuilder()
             .mentorFnr(null)
             .gjeldendeInnhold(maskerFelterForAvtalepart(avtale.tiltakstype(), avtale.gjeldendeInnhold()))
-            .gjeldendeTilskuddsperiode(Optional.ofNullable(avtale.gjeldendeTilskuddsperiode())
-                .map(TilskuddPeriodeDTO::utenBelopOgNavTilknytning)
-                .orElse(null))
-            .tilskuddPeriode(avtale.tilskuddPeriode().stream().map(TilskuddPeriodeDTO::utenBelopOgNavTilknytning).toList())
+            .gjeldendeTilskuddsperiode(
+                ofNullable(avtale.gjeldendeTilskuddsperiode())
+                    .map(TilskuddPeriodeDTO::utenBelop)
+                    .orElse(null))
+            .tilskuddPeriode(avtale.tilskuddPeriode()
+                .stream()
+                .map(TilskuddPeriodeDTO::utenBelop)
+                .toList())
             .build();
     }
 
-    /** For mentor-avtaler er blant annet lønnsutgifter knyttet til mentors arbeidsforhold og burde skjules for deltaker */
+    /**
+     * For mentor-avtaler er blant annet lønnsutgifter knyttet til mentors arbeidsforhold og burde skjules for deltaker
+     */
     @Override
     public AvtaleInnholdDTO maskerFelterForAvtalepart(Tiltakstype tiltakstype, AvtaleInnholdDTO avtaleinnholdDTO) {
         if (!tiltakstype.isMentor()) {

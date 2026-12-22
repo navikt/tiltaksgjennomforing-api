@@ -752,7 +752,7 @@ public class AvtaleControllerTest {
     }
 
     @Test
-    public void deltaker_ser_ikke_tilskuddsbeloep_eller_periodeenhet_paa_mentoravtale() {
+    public void deltaker_ser_ikke_tilskuddsbeloep_paa_mentoravtale() {
         Avtale avtale = TestData.enMentorAvtaleSignertAvAlle();
         assertThat(avtale.getTilskuddPeriode()).isNotEmpty()
             .allSatisfy(periode -> assertThat(periode.getBeløp()).isPositive());
@@ -775,13 +775,11 @@ public class AvtaleControllerTest {
         assertThat(svar.path("gjeldendeInnhold").path("sumLonnstilskudd").isNull()).isTrue();
         assertThat(veiledersvar.path("gjeldendeInnhold").path("sumLonnstilskudd").asInt()).isEqualTo(5000);
         assertThat(svar.path("gjeldendeTilskuddsperiode").path("beløp").isNull()).isTrue();
-        assertUtenPeriodeenhet(svar.path("gjeldendeTilskuddsperiode"));
         assertThat(veiledersvar.path("gjeldendeTilskuddsperiode").path("enhet").asString()).isEqualTo("0304");
         assertThat(veiledersvar.path("gjeldendeTilskuddsperiode").path("enhetsnavn").asString()).isEqualTo("Nav kostnadssted");
         assertThat(svar.path("tilskuddPeriode").valueStream().toList()).isNotEmpty()
             .allSatisfy(periode -> {
                 assertThat(periode.path("beløp").isNull()).isTrue();
-                assertUtenPeriodeenhet(periode);
             });
         assertThat(svar.path("tilskuddPeriode").valueStream().map(periode -> periode.path("id")).toList())
             .containsExactlyElementsOf(veiledersvar.path("tilskuddPeriode").valueStream().map(periode -> periode.path("id")).toList());
