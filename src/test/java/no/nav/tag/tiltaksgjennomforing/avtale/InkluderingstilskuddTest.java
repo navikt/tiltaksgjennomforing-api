@@ -99,4 +99,90 @@ public class InkluderingstilskuddTest {
             () -> avtale.endreInkluderingstilskudd(endreInkluderingstilskudd, TestData.enNavIdent())
         );
     }
+
+    @Test
+    public void felterSomIkkeErFyltUt_er_tom_når_alle_utgifter_er_utfylt_med_ny_inkluderingstilskudd() {
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).isEmpty();
+        assertThat(Status.fra(avtale)).isEqualTo(Status.MANGLER_GODKJENNING);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_rapporterer_utgift_når_navn_mangler_med_ny_inkluderingstilskudd() {
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().getFirst().setNavn(null);
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).containsExactly(AvtaleInnhold.Fields.inkluderingstilskuddsutgift);
+        assertThat(Status.fra(avtale)).isEqualTo(Status.PÅBEGYNT);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_rapporterer_utgift_når_beskrivelse_mangler_med_ny_inkluderingstilskudd() {
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().getFirst().setBeskrivelse("");
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).containsExactly(AvtaleInnhold.Fields.inkluderingstilskuddsutgift);
+        assertThat(Status.fra(avtale)).isEqualTo(Status.PÅBEGYNT);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_rapporterer_utgift_når_tilskuddperiode_mangler_med_ny_inkluderingstilskudd() {
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().getFirst().setTilskuddperiode(null);
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).containsExactly(AvtaleInnhold.Fields.inkluderingstilskuddsutgift);
+        assertThat(Status.fra(avtale)).isEqualTo(Status.PÅBEGYNT);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_er_tom_når_beløp_og_type_er_utfylt_uten_ny_inkluderingstilskudd() {
+        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(false);
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().setInkluderingstilskuddsutgift(
+            List.of(TestData.enInkluderingstilskuddsutgift(1000, InkluderingstilskuddsutgiftType.UTSTYR))
+        );
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).isEmpty();
+        assertThat(Status.fra(avtale)).isEqualTo(Status.MANGLER_GODKJENNING);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_rapporterer_utgift_når_type_mangler_uten_ny_inkluderingstilskudd() {
+        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(false);
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().setInkluderingstilskuddsutgift(
+            List.of(TestData.enInkluderingstilskuddsutgift(1000, null))
+        );
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).containsExactly(AvtaleInnhold.Fields.inkluderingstilskuddsutgift);
+        assertThat(Status.fra(avtale)).isEqualTo(Status.PÅBEGYNT);
+    }
+
+    @Test
+    public void felterSomIkkeErFyltUt_rapporterer_utgift_når_beløp_mangler_uten_ny_inkluderingstilskudd() {
+        when(featureToggleService.isEnabled(FeatureToggle.NY_INKLUDERINGSTILSKUDD)).thenReturn(false);
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().setInkluderingstilskuddsutgift(
+            List.of(TestData.enInkluderingstilskuddsutgift(null, InkluderingstilskuddsutgiftType.UTSTYR))
+        );
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).containsExactly(AvtaleInnhold.Fields.inkluderingstilskuddsutgift);
+        assertThat(Status.fra(avtale)).isEqualTo(Status.PÅBEGYNT);
+    }
+
+    @Test
+    public void arbeidsgiver_kan_godkjenne_uten_utgiftstype_men_veileder_krever_type_med_ny_inkluderingstilskudd() {
+        Avtale avtale = TestData.enInkluderingstilskuddAvtale();
+        avtale.getGjeldendeInnhold().getInkluderingstilskuddsutgift().getFirst().setType(null);
+
+        assertThat(avtale.felterSomIkkeErFyltUt()).isEmpty();
+        avtale.godkjennForArbeidsgiver(TestData.enArbeidsgiver().getIdentifikator());
+        assertThat(avtale.erGodkjentAvArbeidsgiver()).isTrue();
+
+        assertFeilkode(
+            Feilkode.INKLUDERINGSTILSKUDD_UTGIFT_MANGLER_TYPE,
+            () -> avtale.godkjennForVeilederOgDeltaker(TestData.enNavIdent(), TestData.enGodkjentPaVegneGrunn())
+        );
+    }
 }

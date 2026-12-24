@@ -77,7 +77,6 @@ import no.nav.tag.tiltaksgjennomforing.datadeling.AvtaleHendelseUtførtAv;
 import no.nav.tag.tiltaksgjennomforing.enhet.Formidlingsgruppe;
 import no.nav.tag.tiltaksgjennomforing.enhet.Innsatsgruppe;
 import no.nav.tag.tiltaksgjennomforing.enhet.Kvalifiseringsgruppe;
-import no.nav.tag.tiltaksgjennomforing.exceptions.AltMåVæreFyltUtException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.ArbeidsgiverSkalGodkjenneFørVeilederException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.AvtaleErIkkeFordeltException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.DeltakerHarGodkjentException;
@@ -613,31 +612,21 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     }
 
     public void godkjennForArbeidsgiver(Identifikator utfortAv) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        sjekkOmAltErKlarTilGodkjenning();
-        if (erGodkjentAvArbeidsgiver()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_ARBEIDSGIVER_HAR_ALLEREDE_GODKJENT);
-        }
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.ARBEIDSGIVER);
         gjeldendeInnhold.setGodkjentAvArbeidsgiver(Now.instant());
         utforEndring(new GodkjentAvArbeidsgiver(this, utfortAv));
     }
 
     public void godkjennForVeileder(NavIdent utfortAv) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        sjekkOmAltErKlarTilGodkjenning();
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER);
         startOgSluttdatoStrategy().sjekkGjeldendeStartogSluttdato();
-        gjeldendeInnhold.sjekkGodkjenning();
 
-        if (erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_VEILEDER_HAR_ALLEREDE_GODKJENT);
-        }
         if (erUfordelt()) {
             throw new AvtaleErIkkeFordeltException();
         }
         if (!erGodkjentAvArbeidsgiver() || !erGodkjentAvDeltaker()) {
             throw new VeilederSkalGodkjenneSistException();
         }
-
 
         Instant tidspunkt = Now.instant();
         gjeldendeInnhold.setGodkjentAvVeileder(tidspunkt);
@@ -674,19 +663,14 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     }
 
     void godkjennForVeilederOgDeltaker(NavIdent utfortAv, GodkjentPaVegneGrunn paVegneAvGrunn) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        sjekkOmAltErKlarTilGodkjenning();
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER);
         startOgSluttdatoStrategy().sjekkGjeldendeStartogSluttdato();
-        gjeldendeInnhold.sjekkGodkjenning();
 
         if (erGodkjentAvDeltaker()) {
             throw new DeltakerHarGodkjentException();
         }
         if (!erGodkjentAvArbeidsgiver()) {
             throw new ArbeidsgiverSkalGodkjenneFørVeilederException();
-        }
-        if (erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_VEILEDER_HAR_ALLEREDE_GODKJENT);
         }
 
         paVegneAvGrunn.valgtMinstEnGrunn();
@@ -705,10 +689,8 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         NavIdent utfortAv,
         GodkjentPaVegneAvArbeidsgiverGrunn godkjentPaVegneAvArbeidsgiverGrunn
     ) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        sjekkOmAltErKlarTilGodkjenning();
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER);
         startOgSluttdatoStrategy().sjekkGjeldendeStartogSluttdato();
-        gjeldendeInnhold.sjekkGodkjenning();
 
         if (Avtaleopphav.ARENA != opphav) {
             throw new FeilkodeException(Feilkode.GODKJENN_PAA_VEGNE_AV_FEIL_OPPHAV);
@@ -742,10 +724,8 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         NavIdent utfortAv,
         GodkjentPaVegneAvDeltakerOgArbeidsgiverGrunn paVegneAvDeltakerOgArbeidsgiverGrunn
     ) {
-        sjekkAtIkkeAvtaleErAnnullert();
-        sjekkOmAltErKlarTilGodkjenning();
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.VEILEDER);
         startOgSluttdatoStrategy().sjekkGjeldendeStartogSluttdato();
-        gjeldendeInnhold.sjekkGodkjenning();
 
         if (Avtaleopphav.ARENA != opphav) {
             throw new FeilkodeException(Feilkode.GODKJENN_PAA_VEGNE_AV_FEIL_OPPHAV);
@@ -758,9 +738,6 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         }
         if (erGodkjentAvArbeidsgiver()) {
             throw new FeilkodeException(Feilkode.ARBEIDSGIVER_HAR_GODKJENT);
-        }
-        if (erGodkjentAvVeileder()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_VEILEDER_HAR_ALLEREDE_GODKJENT);
         }
 
         paVegneAvDeltakerOgArbeidsgiverGrunn.valgtMinstEnGrunn();
@@ -779,10 +756,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     }
 
     public void godkjennForDeltaker(Identifikator utfortAv) {
-        sjekkOmAltErKlarTilGodkjenning();
-        if (erGodkjentAvDeltaker()) {
-            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_DELTAKER_HAR_ALLEREDE_GODKJENT);
-        }
+        sjekkOmAltErKlarTilGodkjenning(Avtalerolle.DELTAKER);
         gjeldendeInnhold.setGodkjentAvDeltaker(Now.instant());
         utforEndring(new GodkjentAvDeltaker(this, utfortAv));
     }
@@ -795,29 +769,23 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         utforEndring(new SignertAvMentor(this, utfortAv));
     }
 
-    void sjekkOmAltErKlarTilGodkjenning() {
+    void sjekkOmAltErKlarTilGodkjenning(Avtalerolle rolle) {
         sjekkAtIkkeAvtaleErAnnullert();
 
-        if (!felterSomIkkeErFyltUt().isEmpty()) {
-            log.warn(
-                "Avtale= {}, med type= {} har ikke alle felter fylt ut for godkjenning= {}",
-                this.avtaleNr,
-                this.tiltakstype,
-                felterSomIkkeErFyltUt()
-            );
-            throw new AltMåVæreFyltUtException();
-        }
-        if (tiltakstype.isLonnstilskudd() &&
-            Utils.erNoenTomme(
-                gjeldendeInnhold.getSumLonnstilskudd(),
-                gjeldendeInnhold.getLonnstilskuddProsent(),
-                tilskuddPeriode
-            )) {
-            throw new FeilkodeException(Feilkode.MANGLER_BEREGNING);
-        }
         if (veilederNavIdent == null) {
             throw new FeilkodeException(Feilkode.MANGLER_VEILEDER_PÅ_AVTALE);
         }
+        if (Avtalerolle.VEILEDER == rolle && erGodkjentAvVeileder()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_VEILEDER_HAR_ALLEREDE_GODKJENT);
+        }
+        if (Avtalerolle.ARBEIDSGIVER == rolle && erGodkjentAvArbeidsgiver()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_ARBEIDSGIVER_HAR_ALLEREDE_GODKJENT);
+        }
+        if (Avtalerolle.DELTAKER == rolle && erGodkjentAvDeltaker()) {
+            throw new FeilkodeException(Feilkode.KAN_IKKE_GODKJENNE_DELTAKER_HAR_ALLEREDE_GODKJENT);
+        }
+
+        gjeldendeInnhold.sjekkOmAltErKlarTilGodkjenning(rolle);
     }
 
     public void annuller(Veileder veileder, String annullerGrunn) {
