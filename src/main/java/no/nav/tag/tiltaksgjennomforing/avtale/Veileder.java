@@ -169,7 +169,7 @@ public class Veileder extends Avtalepart<NavIdent> implements InternBruker {
         );
     }
 
-    public void annullerAvtale(String annullerGrunn, Avtale avtale) {
+    public void annullerAvtale(AnnullertGrunn annullerGrunn, Avtale avtale) {
         sjekkTilgang(avtale);
         avtale.annuller(this, annullerGrunn);
     }

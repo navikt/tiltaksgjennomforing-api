@@ -1189,17 +1189,17 @@ public class AvtaleTest {
     @Test
     public void status__annullert() {
         Avtale avtale = TestData.enArbeidstreningAvtale();
-        avtale.annuller(TestData.enVeileder(avtale), "grunnen");
+        avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("grunnen"));
         assertThat(avtale.getStatus()).isEqualTo(Status.ANNULLERT);
         assertThat(avtale.getAnnullertTidspunkt()).isNotNull();
-        assertThat(avtale.getAnnullertGrunn()).isEqualTo("grunnen");
+        assertThat(avtale.getAnnullertGrunn()).isEqualTo(AnnullertGrunn.av("grunnen"));
     }
 
     @Test
     public void avbryt_ufordelt_avtale_skal_bli_fordelt() {
         Avtale avtale = TestData.enArbeidstreningAvtaleOpprettetAvArbeidsgiverOgErUfordelt();
         Veileder veileder = TestData.enVeileder(new NavIdent("Z123456"));
-        avtale.annuller(veileder, "grunnen");
+        avtale.annuller(veileder, AnnullertGrunn.av("grunnen"));
 
         assertThat(avtale.getStatus()).isEqualTo(Status.ANNULLERT);
         assertThat(avtale.erUfordelt()).isFalse();
@@ -1275,7 +1275,7 @@ public class AvtaleTest {
         Instant førEndringen = Now.instant();
         Avtale avtale = TestData.enAvtaleMedAltUtfylt();
         Thread.sleep(10);
-        avtale.annuller(TestData.enVeileder(avtale), "grunn");
+        avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("grunn"));
         assertThat(avtale.getSistEndret()).isAfter(førEndringen);
     }
 

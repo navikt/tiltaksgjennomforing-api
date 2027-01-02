@@ -154,7 +154,7 @@ public class AvtaleMelding {
         avtaleMelding.setAvtaleNr(avtale.getAvtaleNr());
         avtaleMelding.setSistEndret(avtale.getSistEndret());
         avtaleMelding.setAnnullertTidspunkt(avtale.getAnnullertTidspunkt());
-        avtaleMelding.setAnnullertGrunn(avtale.getAnnullertGrunn());
+        avtaleMelding.setAnnullertGrunn(avtale.getAnnullertGrunn().getVerdi());
         avtaleMelding.setOpprettetAvArbeidsgiver(Avtaleopphav.ARBEIDSGIVER.equals(avtale.getOpphav()));
         avtaleMelding.setEnhetGeografisk(avtale.getEnhetGeografisk());
         avtaleMelding.setEnhetsnavnGeografisk(avtale.getEnhetsnavnGeografisk());
@@ -227,7 +227,7 @@ public class AvtaleMelding {
         avtaleMelding.setInnholdType(avtaleInnhold.getInnholdType());
         avtaleMelding.setUtførtAv(avtaleHendelseUtførtAv.identifikator());
         avtaleMelding.setUtførtAvRolle(avtaleHendelseUtførtAv.rolle());
-        avtaleMelding.setForkortetGrunn(Optional.ofNullable(forkortetGrunn).flatMap(ForkortetGrunn::utled).orElse(null));
+        avtaleMelding.setForkortetGrunn(Optional.ofNullable(forkortetGrunn).map(ForkortetGrunn::utled).orElse(null));
         avtaleMelding.setOpphav(avtale.getOpphav());
 
         //Lister

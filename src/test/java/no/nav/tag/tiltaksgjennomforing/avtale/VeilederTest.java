@@ -624,9 +624,9 @@ public class VeilederTest {
         avtale.getGjeldendeInnhold().setGodkjentAvDeltaker(Now.instant());
         avtale.getGjeldendeInnhold().setGodkjentAvArbeidsgiver(Now.instant());
         Veileder veileder = TestData.enVeileder(avtale);
-        veileder.annullerAvtale("enGrunn", avtale);
+        veileder.annullerAvtale(AnnullertGrunn.av("enGrunn"), avtale);
         assertThat(avtale.getAnnullertTidspunkt()).isNotNull();
-        assertThat(avtale.getAnnullertGrunn()).isEqualTo("enGrunn");
+        assertThat(avtale.getAnnullertGrunn()).isEqualTo(AnnullertGrunn.av("enGrunn"));
     }
 
     @Test
@@ -635,9 +635,9 @@ public class VeilederTest {
         avtale.getGjeldendeInnhold().setGodkjentAvDeltaker(Now.instant());
         avtale.getGjeldendeInnhold().setGodkjentAvArbeidsgiver(Now.instant());
         Veileder veileder = TestData.enVeileder(avtale);
-        veileder.annullerAvtale("enGrunn", avtale);
+        veileder.annullerAvtale(AnnullertGrunn.av("enGrunn"), avtale);
         assertThat(avtale.getAnnullertTidspunkt()).isNotNull();
-        assertThat(avtale.getAnnullertGrunn()).isEqualTo("enGrunn");
+        assertThat(avtale.getAnnullertGrunn()).isEqualTo(AnnullertGrunn.av("enGrunn"));
     }
 
     @Test

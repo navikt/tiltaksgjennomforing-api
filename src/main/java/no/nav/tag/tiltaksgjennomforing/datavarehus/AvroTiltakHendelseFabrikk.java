@@ -45,7 +45,7 @@ public class AvroTiltakHendelseFabrikk {
     public static AvroTiltakHendelse konstruer(Avtale avtale, DvhHendelseType hendelseType, String utførtAv, ForkortetGrunn forkortetGrunn) {
         AvroTiltakHendelse hendelse = new AvroTiltakHendelse();
 
-        hendelse.setAnnullertGrunn(avtale.getAnnullertGrunn());
+        hendelse.setAnnullertGrunn(avtale.getAnnullertGrunn().getVerdiUtenFritekst());
         hendelse.setAnnullertTidspunkt(avtale.getAnnullertTidspunkt());
         hendelse.setArbeidsgiveravgiftBelop(avtale.getGjeldendeInnhold().getArbeidsgiveravgiftBelop());
         hendelse.setArbeidstreningsMaal(mapArbeidstreningsMaal(avtale));
@@ -57,7 +57,7 @@ public class AvroTiltakHendelseFabrikk {
         hendelse.setEnhetGeografisk(avtale.getEnhetGeografisk());
         hendelse.setEnhetOppfolging(avtale.getEnhetOppfolging());
         hendelse.setFeriepengerBelop(avtale.getGjeldendeInnhold().getFeriepengerBelop());
-        hendelse.setForkortetGrunn(Optional.ofNullable(forkortetGrunn).flatMap(ForkortetGrunn::utled).orElse(null));
+        hendelse.setForkortetGrunn(Optional.ofNullable(forkortetGrunn).map(ForkortetGrunn::utledUtenFritekst).orElse(null));
         hendelse.setGodkjentPaVegneAv(avtale.getGjeldendeInnhold().isGodkjentPaVegneAv());
         hendelse.setHarFamilietilknytning(avtale.getGjeldendeInnhold().getHarFamilietilknytning());
         hendelse.setHendelseType(hendelseType.name());

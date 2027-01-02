@@ -2,7 +2,6 @@ package no.nav.tag.tiltaksgjennomforing.avtale;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.annotation.Nullable;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -112,6 +111,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
@@ -162,7 +162,8 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
 
     private Instant sistEndret;
     private Instant annullertTidspunkt;
-    private String annullertGrunn;
+    @Convert(converter = AnnullertGrunnConverter.class)
+    private AnnullertGrunn annullertGrunn = AnnullertGrunn.tom();
     private String enhetGeografisk;
     private String enhetsnavnGeografisk;
     private String enhetOppfolging;
@@ -184,7 +185,6 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     private Innsatsgruppe innsatsgruppe;
 
     @OneToOne(cascade = CascadeType.ALL)
-    @Nullable
     private TilskuddPeriode gjeldendeTilskuddsperiode;
     @OneToMany(mappedBy = "avtale", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Fetch(FetchMode.SUBSELECT)
@@ -395,7 +395,7 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         }
 
         setAnnullertTidspunkt(null);
-        setAnnullertGrunn(null);
+        setAnnullertGrunn(AnnullertGrunn.tom());
         setFeilregistrert(false);
         nyeTilskuddsperioder();
         setGodkjentForEtterregistrering(true);
@@ -550,6 +550,10 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
     @JsonProperty
     public LocalDate getKreverOppfolgingFrist() {
         return Oppfolging.fra(this).getOppfolgingsfrist();
+    }
+
+    public void setAnnullertGrunn(AnnullertGrunn annullertGrunn){
+        this.annullertGrunn = Objects.isNull(annullertGrunn) ? AnnullertGrunn.tom() : annullertGrunn;
     }
 
     private void sjekkOmAvtalenKanEndres() {
@@ -820,18 +824,22 @@ public class Avtale extends AbstractAggregateRoot<Avtale> implements AuditerbarE
         }
     }
 
-    public void annuller(Veileder veileder, String annullerGrunn) {
+    public void annuller(Veileder veileder, AnnullertGrunn annullerGrunn) {
         annuller(annullerGrunn, veileder.getNavIdent());
     }
 
-    public void annuller(String annullerGrunn, Identifikator identifikator) {
+    public void annuller(AnnullertGrunn annullerGrunn, Identifikator identifikator) {
         sjekkAtIkkeAvtalenInneholderUtbetaltTilskuddsperiode();
         sjekkAtIkkeAvtaleErAnnullert();
+
+        if (annullerGrunn.erTom()) {
+            throw new FeilkodeException(Feilkode.MANGLER_ANNULLERTGRUNN);
+        }
 
         annullerTilskuddsperioder();
         setAnnullertTidspunkt(Now.instant());
         setAnnullertGrunn(annullerGrunn);
-        setFeilregistrert(AnnullertGrunn.skalFeilregistreres(annullerGrunn));
+        setFeilregistrert(annullerGrunn.skalFeilregistreres());
 
         Optional<NavIdent> veilederNavIdentOpt = Optional.ofNullable(identifikator)
             .filter(i -> i instanceof NavIdent)

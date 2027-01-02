@@ -313,14 +313,14 @@ public class BeregningStrategyTest {
     public void sjekk_at_avtalen_ikke_annulleres_om_den_har_en_utbetalt_tilskuddsperiode() {
         Avtale avtale = TestData.enLonnstilskuddAvtaleMedAltUtfylt(Tiltakstype.VARIG_LONNSTILSKUDD);
         avtale.tilskuddsperiode(0).setRefusjonStatus(RefusjonStatus.UTBETALT);
-        assertThrows(FeilkodeException.class, () -> avtale.annuller(TestData.enVeileder(avtale), ""));
+        assertThrows(FeilkodeException.class, () -> avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("Annullert")));
     }
 
     @Test
     public void sjekk_at_avtalen_ikke_annulleres_om_den_har_en_godkjent_refusjon_på_tilskuddsperiode() {
         Avtale avtale = TestData.enLonnstilskuddAvtaleMedAltUtfylt(Tiltakstype.VARIG_LONNSTILSKUDD);
         avtale.tilskuddsperiode(0).setRefusjonStatus(RefusjonStatus.SENDT_KRAV);
-        assertThrows(FeilkodeException.class, () -> avtale.annuller(TestData.enVeileder(avtale), ""));
+        assertThrows(FeilkodeException.class, () -> avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("Annullert")));
     }
 
     @Test
@@ -396,7 +396,7 @@ public class BeregningStrategyTest {
         avtale.tilskuddsperiode(0).setStatus(TilskuddPeriodeStatus.GODKJENT);
         UUID idPåGodkjentTilskuddsperiode = avtale.tilskuddsperiode(0).getId();
 
-        avtale.annuller(TestData.enVeileder(avtale), "");
+        avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("Annullert"));
 
         assertThat(avtale.tilskuddsperiode(0).getStatus()).isEqualTo(TilskuddPeriodeStatus.ANNULLERT);
         assertThat(avtale.tilskuddsperiode(0).getId()).isEqualTo(idPåGodkjentTilskuddsperiode);
@@ -407,7 +407,7 @@ public class BeregningStrategyTest {
         Avtale avtale = TestData.enLonnstilskuddAvtaleMedAltUtfylt(Tiltakstype.VARIG_LONNSTILSKUDD);
         avtale.tilskuddsperiode(0).setStatus(TilskuddPeriodeStatus.UBEHANDLET);
 
-        avtale.annuller(TestData.enVeileder(avtale), "");
+        avtale.annuller(TestData.enVeileder(avtale), AnnullertGrunn.av("Annullert"));
 
         assertThat(avtale.getTilskuddPeriode()).isEmpty();
     }

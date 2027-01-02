@@ -21,18 +21,29 @@ public class ForkortetGrunn {
     private String grunn;
     private String annetGrunn;
 
-    public Optional<String> utled() {
+    public String utledUtenFritekst() {
         if (StringUtils.isBlank(grunn)) {
-            return Optional.empty();
+            return null;
+        }
+        return switch (grunn) {
+            case BEGYNT_I_ARBEID, FÅTT_TILBUD_OM_ANNET_TILTAK, SYK, IKKE_MØTT,
+                 FULLFØRT, AVSLUTTET_I_ARENA -> grunn;
+            default -> ANNET;
+        };
+    }
+
+    public String utled() {
+        if (StringUtils.isBlank(grunn)) {
+            return null;
         }
         if (ANNET.equals(grunn)) {
-            return StringUtils.isBlank(annetGrunn) ? Optional.empty() : Optional.of(annetGrunn);
+            return StringUtils.isBlank(annetGrunn) ? null : annetGrunn;
         }
-        return Optional.of(grunn);
+        return grunn;
     }
 
     public boolean mangler() {
-        return utled().isEmpty();
+        return Optional.ofNullable(utled()).map(String::isEmpty).orElse(true);
     }
 
     @Override
