@@ -19,6 +19,7 @@ import no.nav.tag.tiltaksgjennomforing.exceptions.RessursFinnesIkkeException;
 import no.nav.tag.tiltaksgjennomforing.exceptions.TiltaksgjennomforingException;
 import no.nav.tag.tiltaksgjennomforing.featuretoggles.FeatureToggleService;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.AuditLogging;
+import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.AuditLoggingService;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.EventType;
 import no.nav.tag.tiltaksgjennomforing.infrastruktur.auditing.Utfall;
 import no.nav.tag.tiltaksgjennomforing.okonomi.KontoregisterService;
@@ -81,6 +82,7 @@ public class AvtaleController {
     private final AktsomhetService aktsomhetService;
     private final PersondataService persondataService;
     private final FeatureToggleService featureToggleService;
+    private final AuditLoggingService auditLoggingService;
 
     @AuditLogging("Hent detaljer for avtale om arbeidsmarkedstiltak")
     @GetMapping("/{avtaleId}")
@@ -357,7 +359,8 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         avtalepart.godkjennAvtale(avtale);
-        avtaleRepository.save(avtale);
+        Avtale lagretAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, lagretAvtale);
     }
 
     @PostMapping({ "/{avtaleId}/mentorGodkjennTaushetserklæring", "/{avtaleId}/godkjenn-taushetserklaering" })
@@ -399,6 +402,7 @@ public class AvtaleController {
 
     @PostMapping("/opprett-som-arbeidsgiver")
     @Transactional
+    @AuditLogging(value = "Opprett avtale om arbeidsmarkedstiltak", type = EventType.CREATE, utfallSomLogges = Utfall.FEIL)
     public ResponseEntity<?> opprettAvtaleSomArbeidsgiver(@RequestBody OpprettAvtale opprettAvtale) {
         sjekkSkrivebeskyttelse(opprettAvtale.getTiltakstype());
 
@@ -409,6 +413,7 @@ public class AvtaleController {
 
         Avtale avtale = arbeidsgiver.opprettAvtale(opprettAvtale);
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -476,6 +481,7 @@ public class AvtaleController {
         }
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -501,6 +507,7 @@ public class AvtaleController {
         avtale.leggTilMentorNavn(persondataService.hentNavn(avtale.getMentorFnr()));
 
         Avtale opprettetAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("opprett avtale om arbeidsmarkedstiltak", EventType.UPDATE, opprettetAvtale);
         URI uri = lagUri("/avtaler/" + opprettetAvtale.getId());
         return ResponseEntity.created(uri).build();
     }
@@ -734,7 +741,9 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         veileder.godkjennForVeilederOgDeltaker(paVegneAvGrunn, avtale);
-        avtaleRepository.save(avtale);
+        Avtale lagretAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, lagretAvtale);
+
     }
 
     @PostMapping("/{avtaleId}/godkjenn-paa-vegne-av-arbeidsgiver")
@@ -750,7 +759,8 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         veileder.godkjennForVeilederOgArbeidsgiver(paVegneAvGrunn, avtale);
-        avtaleRepository.save(avtale);
+        Avtale lagretAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, lagretAvtale);
     }
 
     @PostMapping("/{avtaleId}/godkjenn-paa-vegne-av-deltaker-og-arbeidsgiver")
@@ -766,7 +776,8 @@ public class AvtaleController {
             .map(sjekkeSistEndret(sistEndret))
             .orElseThrow(RessursFinnesIkkeException::new);
         veileder.godkjennForVeilederOgDeltakerOgArbeidsgiver(paVegneAvGrunn, avtale);
-        avtaleRepository.save(avtale);
+        Avtale lagretAvtale = avtaleRepository.save(avtale);
+        auditLoggingService.loggOppslag("Godkjenn avtale om arbeidsmarkedstiltak", EventType.UPDATE, lagretAvtale);
     }
 
     @GetMapping("/{avtaleId}/kan-deltaker-motta-post")
